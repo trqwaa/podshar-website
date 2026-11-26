@@ -68,3 +68,24 @@ export const InfoIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
     <circle cx="8" cy="8" r="6" />
   </Glyph>
 );
+
+/**
+ * Приёмы пищи — слева от каждого в дневнике питания: завтрак — солнце над
+ * горизонтом, обед — солнце в зените, ужин — месяц, перекус — яблоко.
+ */
+export const SunriseIcon = ({ className = 'h-4 w-4' }: { className?: string }) => <Glyph className={className} d="M1.5 12.5h13M4.5 12.5a3.5 3.5 0 0 1 7 0M8 3.2v2.3M3 6.2l1.4 1.4M13 6.2l-1.4 1.4" />;
+export const SunIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <Glyph className={className} d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1">
+    <circle cx="8" cy="8" r="2.8" />
+  </Glyph>
+);
+export const MoonIcon = ({ className = 'h-4 w-4' }: { className?: string }) => <Glyph className={className} d="M13.2 10.2A5.6 5.6 0 0 1 5.8 2.8 5.6 5.6 0 1 0 13.2 10.2ZM11.5 2.5v2M10.5 3.5h2" />;
+export const AppleIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <Glyph className={className} d="M8 5.2C6.6 4 3 4.2 3 8c0 3.3 2.3 6 3.6 6 .6 0 .9-.3 1.4-.3s.8.3 1.4.3C10.7 14 13 11.3 13 8c0-3.8-3.6-4-5-2.8ZM8 5.2C8 3.6 8.6 2.4 10 1.8" />
+);
+/** Ручка перетаскивания: шесть точек, как у любой строки, которую тянут. */
+export const GripIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
+  <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
+    {[5.5, 10.5].map((x) => [3.5, 8, 12.5].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.25" />))}
+  </svg>
+);

@@ -33,6 +33,7 @@ import {
   addSleepFor,
   customRow,
   hideRecentFor,
+  moveFoodFor,
   notFuture,
   refresh,
   removeFoodsFor,
@@ -491,6 +492,11 @@ export async function removeFood(input: unknown): Promise<GymResult> {
 /** «Отменить» после записи словами: всё, что легло одним нажатием. */
 export async function removeFoods(input: unknown): Promise<GymResult> {
   return asMe(removeFoodsFor)((input as { ids?: unknown })?.ids);
+}
+
+/** Перетащил запись в другой приём пищи. */
+export async function moveFood(input: unknown): Promise<GymResult> {
+  return asMe(moveFoodFor)(input);
 }
 
 // ─── Сон ────────────────────────────────────────────────────────────────────

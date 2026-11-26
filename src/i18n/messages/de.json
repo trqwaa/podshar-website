@@ -1539,7 +1539,10 @@
       "tidy": "aufräumen",
       "tidyAll": "alle entfernen",
       "tidyDone": "fertig",
-      "tidyRemove": "«{name}» aus den letzten entfernen"
+      "tidyRemove": "«{name}» aus den letzten entfernen",
+      "move": "„{name}“ in eine andere Mahlzeit verschieben",
+      "moveHint": "in eine andere Mahlzeit ziehen",
+      "dropHere": "hier ablegen"
     },
     "sleep": {
       "title": "schlaf",

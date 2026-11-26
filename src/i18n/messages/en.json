@@ -1539,7 +1539,10 @@
       "tidy": "tidy up",
       "tidyAll": "remove all",
       "tidyDone": "done",
-      "tidyRemove": "remove “{name}” from recent"
+      "tidyRemove": "remove “{name}” from recent",
+      "move": "Move “{name}” to another meal",
+      "moveHint": "drag to another meal",
+      "dropHere": "drop it here"
     },
     "sleep": {
       "title": "sleep",

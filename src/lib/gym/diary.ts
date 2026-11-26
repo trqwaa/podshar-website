@@ -387,6 +387,20 @@ export async function removeFoodsFor(userId: string, ids: unknown): Promise<GymR
 }
 
 /**
+ * Перенести запись еды в другой приём пищи — перетаскиванием в дневнике
+ * (стрелками с клавиатуры). День не меняется: перенос между днями — это уже
+ * другая запись. Только своя строка: `userId` в фильтре.
+ */
+export async function moveFoodFor(userId: string, input: unknown): Promise<GymResult> {
+  const parsed = z.object({ id: Id, meal: z.enum(MEALS) }).safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const { count } = await prisma.foodEntry.updateMany({ where: { id: parsed.data.id, userId }, data: { meal: parsed.data.meal } });
+  if (!count) return { error: 'invalid' };
+  refresh();
+  return { ok: true };
+}
+
+/**
  * Убрать продукт из недавнего под «что съел?» (1.54A) — записи дневника не
  * трогаются: недавнее из них только собирается. Без миграции, в `countdowns`:
  * `food-recent-hidden:<id>`, в `label` — что и когда убрано. Прячется то, что

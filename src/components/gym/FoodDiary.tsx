@@ -1,18 +1,18 @@
 'use client';
 
-import { useMemo, useRef, useState, useTransition } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useMemo, useRef, useState, useTransition, type ComponentType } from 'react';
+import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
 
 import type { Locale } from '@/i18n/routing';
-import { addFood, hideRecent, removeFood, removeFoods } from '@/lib/gym/actions';
+import { addFood, hideRecent, moveFood, removeFood, removeFoods } from '@/lib/gym/actions';
 import type { FoodView } from '@/lib/gym/data';
 import { logMeal } from '@/lib/gym/food-actions';
 import type { MealItem } from '@/lib/gym/food-estimate';
 import { foodOf, macrosFor, recentKey, searchFoods, type Food } from '@/lib/gym/foods';
 import type { Targets } from '@/lib/gym/norms';
 import { FoodPhoto } from './FoodPhoto';
-import { CheckIcon, PencilIcon, TrashIcon } from './icons';
+import { AppleIcon, CheckIcon, GripIcon, MoonIcon, PencilIcon, SunIcon, SunriseIcon, TrashIcon } from './icons';
 import { MEALS, MealSwitch, type Meal } from './MealSwitch';
 import { BUTTON, CHIP, CHIP_OFF, ErrorLine, GHOST, INPUT, parseNumber, useGymAction } from './ui';
 
@@ -438,6 +438,171 @@ function QuickAdd({ day, initialMeal, recent }: { day: string; initialMeal: Meal
   );
 }
 
+const MEAL_ICON: Record<Meal, ComponentType<{ className?: string }>> = { breakfast: SunriseIcon, lunch: SunIcon, dinner: MoonIcon, snack: AppleIcon };
+
+/** Ближе этого к краю экрана перетаскивание прокручивает страницу. */
+const EDGE = 72;
+
+/**
+ * Строка дневника. Своё можно перетащить в другой приём пищи за ручку слева —
+ * пальцем и мышью одинаково (pointer events, не HTML5 drag: тот на айфоне
+ * через раз). Тянется вся строка, но ручка — единственное место, где
+ * нажатие начинает перенос, а не прокрутку: у неё `touch-action: none`.
+ * Позиция — motion values, React за жестом не ре-рендерится; приём под
+ * пальцем ищется по рамкам разделов (`targetAt`). У края экрана страница
+ * сама едет, чтобы дотащить завтрак до перекуса на телефоне. С клавиатуры —
+ * стрелки вверх и вниз на ручке.
+ */
+function FoodRow({
+  entry: e,
+  meal,
+  editable,
+  targetAt,
+  onHover,
+  onMove,
+  onRemove
+}: {
+  entry: FoodView;
+  meal: Meal;
+  editable: boolean;
+  targetAt: (clientY: number) => Meal | null;
+  /** Куда сейчас тащат: `null` — отпустили. */
+  onHover: (drag: { from: Meal; over: Meal | null } | null) => void;
+  onMove: (to: Meal) => void;
+  onRemove: () => void;
+}) {
+  const t = useTranslations('gym');
+  const locale = useLocale() as Locale;
+  const still = useReducedMotion();
+  const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const [held, setHeld] = useState(false);
+  const grab = useRef<{ px: number; py: number; sy: number; cx: number; cy: number; frame: number } | null>(null);
+  const item = e.food ? foodOf(e.food) : undefined;
+  const name = item ? item.name[locale] : e.name;
+
+  const follow = () => {
+    const g = grab.current;
+    if (!g) return;
+    x.set(g.cx - g.px);
+    y.set(g.cy - g.py + window.scrollY - g.sy);
+    onHover({ from: meal, over: targetAt(g.cy) });
+  };
+  // Пока палец у края — страница едет, строка остаётся под пальцем.
+  const tick = () => {
+    const g = grab.current;
+    if (!g) return;
+    const speed = g.cy < EDGE ? -(EDGE - g.cy) / 4 : g.cy > window.innerHeight - EDGE ? (g.cy - window.innerHeight + EDGE) / 4 : 0;
+    if (speed) {
+      window.scrollBy(0, speed);
+      follow();
+    }
+    g.frame = requestAnimationFrame(tick);
+  };
+  const release = (drop: boolean) => {
+    const g = grab.current;
+    if (!g) return;
+    cancelAnimationFrame(g.frame);
+    grab.current = null;
+    setHeld(false);
+    onHover(null);
+    const to = drop ? targetAt(g.cy) : null;
+    if (to && to !== meal) {
+      onMove(to);
+      return;
+    }
+    const back = still ? { duration: 0 } : { type: 'spring' as const, stiffness: 600, damping: 40 };
+    void animate(x, 0, back);
+    void animate(y, 0, back);
+  };
+
+  return (
+    <motion.li
+      layout={!still && !held}
+      initial={still ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      variants={{
+        // Перенесённая строка гаснет там, куда её бросили; новая появляется в своём приёме.
+        gone: (moved: Set<string>) =>
+          moved.has(e.id) ? { opacity: 0, transition: { duration: still ? 0 : 0.12 } } : still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -12 }
+      }}
+      exit="gone"
+      style={{ x, y }}
+      className={`relative flex items-center justify-between gap-2 rounded-[10px] py-1.5 pr-2 ${editable ? 'pl-0' : 'pl-2'} ${
+        held ? 'z-20 bg-surface ring-2 ring-ink' : e.junk ? 'bg-loss/5' : ''
+      }`}
+    >
+      {editable ? (
+        <button
+          type="button"
+          aria-label={t('food.move', { name })}
+          title={t('food.moveHint')}
+          onPointerDown={(ev) => {
+            if (ev.button !== 0) return;
+            ev.preventDefault();
+            ev.currentTarget.setPointerCapture(ev.pointerId);
+            grab.current = { px: ev.clientX, py: ev.clientY, sy: window.scrollY, cx: ev.clientX, cy: ev.clientY, frame: 0 };
+            grab.current.frame = requestAnimationFrame(tick);
+            setHeld(true);
+            onHover({ from: meal, over: meal });
+          }}
+          onPointerMove={(ev) => {
+            const g = grab.current;
+            if (!g) return;
+            g.cx = ev.clientX;
+            g.cy = ev.clientY;
+            follow();
+          }}
+          onPointerUp={() => release(true)}
+          onPointerCancel={() => release(false)}
+          onLostPointerCapture={() => release(true)}
+          onKeyDown={(ev) => {
+            const step = ev.key === 'ArrowUp' ? -1 : ev.key === 'ArrowDown' ? 1 : 0;
+            const to = MEALS[MEALS.indexOf(meal) + step];
+            if (!step || !to) return;
+            ev.preventDefault();
+            onMove(to);
+          }}
+          className={`grid h-9 w-7 shrink-0 touch-none select-none place-items-center rounded-[8px] text-ink-faint transition-colors hover:bg-sunk hover:text-ink ${
+            held ? 'cursor-grabbing text-ink' : 'cursor-grab'
+          }`}
+        >
+          <GripIcon />
+        </button>
+      ) : null}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-ink">
+          {name}
+          {e.junk ? <span className="ml-1.5 text-xs font-bold text-loss">{t('food.junk')}</span> : null}
+          {e.estimated ? (
+            <span className="ml-1.5 text-xs text-ink-muted" title={t('food.estimated')}>
+              ≈
+            </span>
+          ) : null}
+        </p>
+        <p className="text-xs tabular-nums text-ink-muted">
+          {e.grams ? `${Math.round(e.grams)} ${t('food.grams')} · ` : ''}
+          {t('food.protein')} {num.format(e.protein)} · {t('food.fat')} {num.format(e.fat)} · {t('food.carbs')} {num.format(e.carbs)}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <span className="text-sm font-semibold tabular-nums text-ink">{num.format(e.kcal)}</span>
+        {editable ? (
+          <button
+            type="button"
+            aria-label={t('food.remove')}
+            onClick={onRemove}
+            className="grid h-8 w-8 place-items-center rounded-full text-lg text-ink-faint transition-colors hover:bg-loss/10 hover:text-loss"
+          >
+            ×
+          </button>
+        ) : null}
+      </div>
+    </motion.li>
+  );
+}
+
 export function FoodDiary({
   day,
   entries,
@@ -456,10 +621,37 @@ export function FoodDiary({
 }) {
   const t = useTranslations('gym');
   const locale = useLocale() as Locale;
-  const still = useReducedMotion();
   const { run, error } = useGymAction();
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const shown = entries.filter((e) => !hidden.has(e.id));
+  // Перенесённое — сразу на новом месте, не дожидаясь ответа сервера.
+  const [moved, setMoved] = useState<Map<string, Meal>>(new Map());
+  const [drag, setDrag] = useState<{ from: Meal; over: Meal | null } | null>(null);
+  const zones = useRef(new Map<Meal, HTMLElement>());
+  const shown = entries.filter((e) => !hidden.has(e.id)).map((e) => (moved.has(e.id) ? { ...e, meal: moved.get(e.id)! } : e));
+  const movedIds = useMemo(() => new Set(moved.keys()), [moved]);
+
+  /** Приём пищи под пальцем — по рамкам разделов; между ними — ближайший. */
+  const targetAt = (clientY: number): Meal | null => {
+    let best: Meal | null = null;
+    let gap = Infinity;
+    for (const [meal, el] of zones.current) {
+      const r = el.getBoundingClientRect();
+      const d = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+      if (d < gap) [best, gap] = [meal, d];
+    }
+    return gap < 120 ? best : null;
+  };
+  const move = (id: string, to: Meal) => {
+    setMoved((m) => new Map(m).set(id, to));
+    void run(moveFood, { id, meal: to }).then((r) => {
+      if (r.ok) return;
+      setMoved((m) => {
+        const next = new Map(m);
+        next.delete(id);
+        return next;
+      });
+    });
+  };
   const sum = shown.reduce(
     (s, e) => ({
       kcal: s.kcal + e.kcal,
@@ -504,62 +696,46 @@ export function FoodDiary({
       {MEALS.map((meal) => {
         const list = shown.filter((e) => e.meal === meal);
         const kcal = list.reduce((s, e) => s + e.kcal, 0);
+        const Icon = MEAL_ICON[meal];
+        const lit = drag !== null && drag.over === meal && drag.from !== meal;
         return (
-          <section key={meal} className="flex flex-col gap-1.5">
-            <header className="flex items-baseline justify-between border-b-2 border-rule-soft pb-1">
-              <h3 className="font-semibold lowercase text-ink">{t(`food.meals.${meal}`)}</h3>
+          <section
+            key={meal}
+            ref={(el) => {
+              if (el) zones.current.set(meal, el);
+              else zones.current.delete(meal);
+            }}
+            className={`-mx-2 flex flex-col gap-1.5 rounded-[12px] px-2 pb-1 transition-colors ${lit ? 'bg-accent/10' : ''}`}
+          >
+            <header className={`flex items-center justify-between gap-2 border-b-2 pb-1 transition-colors ${lit ? 'border-accent' : 'border-rule-soft'}`}>
+              <h3 className="flex items-center gap-2 font-semibold lowercase text-ink">
+                <span className={`grid h-7 w-7 place-items-center rounded-full transition-colors ${lit ? 'bg-accent text-surface' : 'bg-sunk text-ink'}`}>
+                  <Icon className="h-[1.05rem] w-[1.05rem]" />
+                </span>
+                {t(`food.meals.${meal}`)}
+              </h3>
               <span className="text-sm tabular-nums text-ink-muted">
                 {num.format(kcal)} {t('food.kcal')}
               </span>
             </header>
-            {list.length === 0 ? <p className="text-sm text-ink-faint">{t('food.empty')}</p> : null}
+            {list.length === 0 ? <p className="text-sm text-ink-faint">{drag ? t('food.dropHere') : t('food.empty')}</p> : null}
             <ul className="flex flex-col gap-1">
-              <AnimatePresence initial={false}>
-                {list.map((e) => {
-                  const item = e.food ? foodOf(e.food) : undefined;
-                  return (
-                    <motion.li
-                      key={e.id}
-                      layout={!still}
-                      initial={still ? false : { opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -12 }}
-                      className={`flex items-center justify-between gap-3 rounded-[10px] px-2 py-1.5 ${e.junk ? 'bg-loss/5' : ''}`}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-ink">
-                          {item ? item.name[locale] : e.name}
-                          {e.junk ? <span className="ml-1.5 text-xs font-bold text-loss">{t('food.junk')}</span> : null}
-                          {e.estimated ? (
-                            <span className="ml-1.5 text-xs text-ink-muted" title={t('food.estimated')}>
-                              ≈
-                            </span>
-                          ) : null}
-                        </p>
-                        <p className="text-xs tabular-nums text-ink-muted">
-                          {e.grams ? `${Math.round(e.grams)} ${t('food.grams')} · ` : ''}
-                          {t('food.protein')} {num.format(e.protein)} · {t('food.fat')} {num.format(e.fat)} · {t('food.carbs')} {num.format(e.carbs)}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <span className="text-sm font-semibold tabular-nums text-ink">{num.format(e.kcal)}</span>
-                        {editable ? (
-                          <button
-                            type="button"
-                            aria-label={t('food.remove')}
-                            onClick={() => {
-                              setHidden((h) => new Set(h).add(e.id));
-                              void run(removeFood, { id: e.id });
-                            }}
-                            className="grid h-8 w-8 place-items-center rounded-full text-lg text-ink-faint transition-colors hover:bg-loss/10 hover:text-loss"
-                          >
-                            ×
-                          </button>
-                        ) : null}
-                      </div>
-                    </motion.li>
-                  );
-                })}
+              <AnimatePresence initial={false} custom={movedIds}>
+                {list.map((e) => (
+                  <FoodRow
+                    key={e.id}
+                    entry={e}
+                    meal={meal}
+                    editable={editable}
+                    targetAt={targetAt}
+                    onHover={setDrag}
+                    onMove={(to) => move(e.id, to)}
+                    onRemove={() => {
+                      setHidden((h) => new Set(h).add(e.id));
+                      void run(removeFood, { id: e.id });
+                    }}
+                  />
+                ))}
               </AnimatePresence>
             </ul>
           </section>
