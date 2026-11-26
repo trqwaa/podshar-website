@@ -50,7 +50,13 @@ import { PugRig } from './PugRig';
  * экрана, CSS, без мигания при загрузке.
  */
 
-export type BoardRow = { day: string; title: string; today: boolean; crew: string[] };
+export type BoardRow = { day: string; title: string; today: boolean; crew: string[]; done?: string | null };
+/**
+ * Следы сегодняшней тренировки — если она записана и закончена: лучший подход
+ * на доске, блины на штанге, мел на грифе и по полу, гантели не на месте,
+ * медаль за рекорд. Нет тренировки — `null`, и подвал чистый.
+ */
+export type Trained = { barKg: number | null; sets: number; dumbbell: boolean; kettlebell: boolean; record: string | null };
 export type SceneKind = 'workout' | 'plan' | 'food' | 'sleep';
 export type SceneLink = { kind: SceneKind; href: React.ComponentProps<typeof Link>['href']; label: string; line: string | null };
 export type Legend = 'ronnie' | 'levrone' | 'arnold' | 'dorian' | 'vlasov' | 'alekseyev' | 'alexey';
@@ -514,6 +520,25 @@ function Clock({ x, y }: { x: number; y: number }) {
   );
 }
 
+/**
+ * Блины на одну сторону грифа по весу лучшего подхода со штангой: гриф 20 кг,
+ * остальное поровну — двадцатки, потом десятка или пятёрка. Не больше двух на
+ * сторону: на стойке подвала больше и не повесить.
+ */
+function platesFor(kg: number | null): number[] {
+  if (!kg || kg <= 20) return [];
+  let side = (kg - 20) / 2;
+  const out: number[] = [];
+  while (side >= 20 && out.length < 2) {
+    out.push(20);
+    side -= 20;
+  }
+  if (out.length < 2 && side >= 10) out.push(10);
+  else if (out.length < 2 && side >= 5) out.push(5);
+  return out;
+}
+const PLATE_H: Record<number, number> = { 20: 74, 10: 56, 5: 40 };
+
 /** Доска с планом мелом. Справа в каждой строке — кружки с буквами: кто из троих в этот день качается. */
 function Board({ board, goal }: { board: BoardRow[]; goal: string }) {
   return (
@@ -535,9 +560,19 @@ function Board({ board, goal }: { board: BoardRow[]; goal: string }) {
             <text x={682} y={y} className="fill-surface" opacity={row.today ? 1 : 0.62}>
               {row.day}
             </text>
-            <text x={722} y={y} className="fill-surface" opacity={row.today ? 1 : row.title === '—' ? 0.35 : 0.72}>
-              {row.title.length > room ? `${row.title.slice(0, room - 1)}…` : row.title}
-            </text>
+            {row.done ? (
+              // Сделано: галочка мелом и лучший подход дня вместо плана.
+              <>
+                <path d={`M722 ${y - 6}L727 ${y - 1}L737 ${y - 13}`} fill="none" className="stroke-halo" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
+                <text x={742} y={y} className="fill-halo">
+                  {row.done.length > room - 2 ? `${row.done.slice(0, room - 3)}…` : row.done}
+                </text>
+              </>
+            ) : (
+              <text x={722} y={y} className="fill-surface" opacity={row.today ? 1 : row.title === '—' ? 0.35 : 0.72}>
+                {row.title.length > room ? `${row.title.slice(0, room - 1)}…` : row.title}
+              </text>
+            )}
             {row.crew.map((c, j) => {
               const cx = 902 - (row.crew.length - 1 - j) * 18;
               return (
@@ -581,6 +616,7 @@ type Shared = {
   legend: Legend | null;
   legends: LegendWords[];
   food: FridgeGroup[];
+  trained: Trained | null;
   pugTitle: string;
   sceneLabel: string;
   onPoke: () => void;
@@ -626,6 +662,9 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
   const onStool = s.food.slice(0, 2);
   // Полки полные: сначала съеденное сегодня, остальное — постоянный запас.
   const onShelves = stocked(s.food, 12);
+  const plates = platesFor(s.trained?.barKg ?? null);
+  // Мел на полу: чем больше подходов сегодня, тем больше следов — до восьми.
+  const chalk = s.trained ? Math.min(8, Math.max(2, Math.ceil(s.trained.sets / 3))) : 0;
   const shownAt = s.legends.findIndex((l) => l.id === s.legend);
   const shown = shownAt >= 0 ? s.legends[shownAt] : null;
   // Пол в перспективе: швы сходятся к точке за мопсом.
@@ -1028,12 +1067,25 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
             <g className="gs-bar">
               <rect x={30} y={234} width={206} height={6} rx={3} className="fill-sunk" />
               <rect x={30} y={234} width={206} height={1.6} rx={0.8} className="fill-surface/40" />
-              {[32, 50, 214, 232].map((x, i) => (
-                <g key={x}>
-                  <rect x={x - 7} y={i % 3 === 0 ? 206 : 200} width={14} height={i % 3 === 0 ? 62 : 74} rx={3} style={{ fill: IRON }} />
-                  <rect x={x - 6} y={i % 3 === 0 ? 208 : 202} width={2} height={i % 3 === 0 ? 58 : 70} rx={1} style={{ fill: IRON_EDGE }} />
+              {/* Блины — вес лучшего подхода со штангой сегодня; без тренировки гриф пустой. */}
+              {plates.flatMap((kg, i) =>
+                [
+                  [50, 32][i],
+                  [214, 232][i]
+                ].map((x) => (
+                  <g key={`${x}-${kg}`}>
+                    <rect x={x - 7} y={237 - PLATE_H[kg] / 2} width={14} height={PLATE_H[kg]} rx={3} style={{ fill: IRON }} />
+                    <rect x={x - 6} y={239 - PLATE_H[kg] / 2} width={2} height={PLATE_H[kg] - 4} rx={1} style={{ fill: IRON_EDGE }} />
+                  </g>
+                ))
+              )}
+              {/* Мел на грифе — там, где держали. */}
+              {s.trained ? (
+                <g className="fill-surface/70">
+                  <rect x={98} y={234} width={16} height={6} rx={2} />
+                  <rect x={152} y={234} width={16} height={6} rx={2} />
                 </g>
-              ))}
+              ) : null}
             </g>
             <path d="M66 246C64 266 70 282 66 300M72 246C72 268 78 284 74 302" style={{ stroke: 'color-mix(in oklab, rgb(var(--loss)) 55%, rgb(var(--ink)))' }} strokeWidth={4} fill="none" strokeLinecap="round" />
             <rect x={203} y={300} width={16} height={56} rx={4} style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 45%, rgb(var(--ink)))' }} />
@@ -1041,7 +1093,8 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
             <rect x={128} y={404} width={8} height={44} className="fill-ink/60" />
             <rect x={114} y={444} width={36} height={6} rx={2} className="fill-ink/60" />
             <path d="M108 394H156L150 406H114Z" style={{ fill: STEEL }} />
-            <path d="M112 394C118 386 146 386 152 394Z" className="fill-surface" />
+            {/* После тренировки мела в миске меньше, а вокруг натоптано. */}
+            <path d={s.trained ? "M114 394C122 390 142 390 150 394Z" : "M112 394C118 386 146 386 152 394Z"} className="fill-surface" />
             <g className="gs-puff fill-surface/80">
               <circle cx={124} cy={380} r={5} />
               <circle cx={136} cy={374} r={6} />
@@ -1049,6 +1102,27 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
             </g>
             <circle cx={160} cy={446} r={2} className="fill-surface/60" />
             <circle cx={168} cy={447} r={1.4} className="fill-surface/50" />
+            {chalk ? (
+              <g className="fill-surface/55">
+                {[[98, 447, 4, 1.6], [176, 448, 5, 1.8], [118, 450, 3, 1.2], [190, 446, 3.4, 1.4], [86, 449, 2.6, 1], [140, 451, 4.4, 1.5], [204, 449, 3, 1.2], [72, 447, 2.4, 1]]
+                  .slice(0, chalk)
+                  .map(([cx, cy, rx, ry]) => (
+                    <ellipse key={cx} cx={cx} cy={cy} rx={rx} ry={ry} />
+                  ))}
+                {/* Ладонь в меле на стойке — держались. */}
+                <path d="M207 262c3-2 7-2 9 1l1 9c-3 2-7 2-10 0z" opacity={0.7} />
+              </g>
+            ) : null}
+            {/* Рекорд сегодня — медаль на перекладине стойки; наведёшь — какой. */}
+            {s.trained?.record ? (
+              <g className="gs-medal">
+                <title>{s.trained.record}</title>
+                <path d="M144 156L150 178L156 156" fill="none" className="stroke-loss" strokeWidth={4} strokeLinejoin="round" />
+                <circle cx={150} cy={187} r={10} style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 55%, rgb(var(--halo)))' }} className="stroke-ink/50" strokeWidth={1.2} />
+                <circle cx={150} cy={187} r={6} fill="none" className="stroke-amber" strokeWidth={1.2} />
+                <path d="M150 182l1.4 3 3.2.4-2.4 2.2.7 3.2-2.9-1.6-2.9 1.6.7-3.2-2.4-2.2 3.2-.4z" className="fill-amber" />
+              </g>
+            ) : null}
           </g>
         )}
 
@@ -1112,6 +1186,26 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
             <path d="M684 432C684 421 702 421 702 432" className="stroke-ink" strokeWidth={3.6} fill="none" />
             <circle cx={693} cy={437} r={11} style={{ fill: IRON }} />
             <path d="M624 434Q629 431 634 434" className="stroke-surface/20" strokeWidth={1.2} fill="none" />
+            {/* Сегодня работали гантелями — пара брошена на пол перед рядом, как положили
+                после последнего подхода; гирей — гиря лежит на боку. */}
+            {s.trained?.dumbbell
+              ? [
+                  [640, 466, -6],
+                  [690, 470, 8]
+                ].map(([x, y, tilt]) => (
+                  <g key={x} transform={`rotate(${tilt} ${x} ${y})`}>
+                    <rect x={x - 9} y={y - 1.6} width={18} height={3.2} rx={1} style={{ fill: CHROME }} />
+                    <rect x={x - 17} y={y - 7} width={8} height={14} rx={2.4} style={{ fill: IRON }} className="stroke-ink/40" strokeWidth={1} />
+                    <rect x={x + 9} y={y - 7} width={8} height={14} rx={2.4} style={{ fill: IRON }} className="stroke-ink/40" strokeWidth={1} />
+                  </g>
+                ))
+              : null}
+            {s.trained?.kettlebell ? (
+              <g transform="rotate(-70 742 466)">
+                <path d="M735 461C734 450 750 450 749 461" className="stroke-ink" strokeWidth={3.4} fill="none" />
+                <circle cx={742} cy={466} r={10} style={{ fill: IRON }} />
+              </g>
+            ) : null}
           </g>
         )}
 
@@ -1377,6 +1471,7 @@ export function GymScene({
   pugTitle,
   sceneLabel,
   food,
+  trained = null,
   legends
 }: {
   mood: Mood;
@@ -1393,6 +1488,8 @@ export function GymScene({
   sceneLabel: string;
   /** Что съедено сегодня — группами, без повторов. */
   food: FridgeGroup[];
+  /** Сегодняшняя тренировка, если записана и закончена. */
+  trained?: Trained | null;
   legends: LegendWords[];
 }) {
   const still = Boolean(useReducedMotion());
@@ -1445,6 +1542,7 @@ export function GymScene({
     legend,
     legends,
     food,
+    trained,
     pugTitle,
     sceneLabel,
     onPoke: () => setSaid((n) => n + 1),

@@ -3,14 +3,14 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
 import { CriticCard } from '@/components/gym/CriticCard';
 import { GymHeader } from '@/components/gym/GymHeader';
-import { GymScene, type BoardRow, type Legend, type SceneLink } from '@/components/gym/GymScene';
+import { GymScene, type BoardRow, type Legend, type SceneLink, type Trained } from '@/components/gym/GymScene';
 import { dayKey } from '@/lib/calendar/scales';
 import { sharedDayIndex } from '@/lib/day';
 import { gymContext, gymMood, weekdayNames } from '@/lib/gym/context';
 import { pickLine, verdictOf, hoursOf, type Dossier } from '@/lib/gym/critic';
-import { foodDay, gymWeek, initialOf, latestVerdict, type PlanDayView, type WeekDigest } from '@/lib/gym/data';
+import { foodDay, gymWeek, initialOf, latestVerdict, recordsOf, type PlanDayView, type WeekDigest } from '@/lib/gym/data';
 import { dossierFor } from '@/lib/gym/dossier';
-import { SHOWCASES, musclesOf, showcaseOfDay, trainsOn, type Showcase } from '@/lib/gym/exercises';
+import { SHOWCASES, exerciseName, exerciseOf, musclesOf, oneRepMax, showcaseOfDay, trainsOn, type Showcase } from '@/lib/gym/exercises';
 import { fridgeGroupOf, type FridgeGroup } from '@/lib/gym/foods';
 import { DEFAULTS, targetsFor } from '@/lib/gym/norms';
 import { resolveLocale } from '@/lib/locale';
@@ -91,6 +91,26 @@ export default async function GymPage({
       ? 'rest'
       : SHOWCASES[((seed % 3) + 3) % 3];
   const doneToday = digest.workouts.some((w) => w.finishedAt !== null && dayKey(new Date(w.finishedAt)) === today);
+
+  // ── Следы сегодняшней тренировки ──
+  // Записана и закончена — и подвал это показывает: лучший подход на доске,
+  // блины на штанге по весу подхода со штангой, мел, гантели на полу, медаль.
+  const todaySets = digest.workouts
+    .filter((w) => w.finishedAt !== null && dayKey(new Date(w.finishedAt)) === today)
+    .flatMap((w) => w.sets.filter((set) => set.done && !set.warmup));
+  const lifted = todaySets.filter((set) => set.weight && set.reps);
+  const top = [...lifted].sort((a, b) => oneRepMax(b.weight!, b.reps!) - oneRepMax(a.weight!, a.reps!))[0];
+  const setLabel = (set: { exercise: string; weight: number | null; reps: number | null }) => `${exerciseName(set.exercise, locale)} ${num.format(set.weight ?? 0)}×${set.reps ?? 0}`;
+  const record = doneToday && member ? (await recordsOf(member.id)).find((r) => r.best.weight && dayKey(new Date(r.best.at)) === today) : undefined;
+  const trained: Trained | null = doneToday
+    ? {
+        barKg: Math.max(0, ...lifted.filter((set) => exerciseOf(set.exercise)?.gear === 'barbell').map((set) => set.weight!)) || null,
+        sets: todaySets.length,
+        dumbbell: todaySets.some((set) => exerciseOf(set.exercise)?.gear === 'dumbbell'),
+        kettlebell: todaySets.some((set) => exerciseOf(set.exercise)?.gear === 'kettlebell'),
+        record: record ? t('scene.record', { set: setLabel({ exercise: record.exercise, ...record.best }) }) : null
+      }
+    : null;
   // Под кровавой луной мопсу не до плана: в этот час в зал заходят те, кому не спится.
   const speechKey =
     mood === 'blood'
@@ -125,6 +145,7 @@ export default async function GymPage({
     day,
     title: titleOf(digest.plan.find((d) => d.weekday === i)),
     today: i === todayIndex,
+    done: i === todayIndex && trained ? (top ? `${num.format(top.weight!)}×${top.reps} ${exerciseName(top.exercise, locale)}` : todaySets[0] ? exerciseName(todaySets[0].exercise, locale) : '✓') : null,
     crew: week.days[i].map((id) => initialOf(members.find((m) => m.id === id)?.displayName ?? '?'))
   }));
 
@@ -187,6 +208,7 @@ export default async function GymPage({
           pugTitle={showcase === 'rest' ? t('pug.rest') : t(`pug.${showcase}`, { n: plate })}
           sceneLabel={t('sceneLabel')}
           food={fridge}
+          trained={trained}
           legends={LEGENDS.map((id) => ({ id, name: t(`legends.${id}.name`), title: t(`legends.${id}.title`) }))}
         />
         {/* Те же четыре раздела списком: на телефоне сцена листается, а сюда

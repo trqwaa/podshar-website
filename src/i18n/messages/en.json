@@ -1202,7 +1202,8 @@
     "sceneLabel": "basement gym: the pug, the plan on a chalkboard, a rack, dumbbells, a fridge, a mattress and portraits of legends",
     "scene": {
       "poke": "Poke the pug",
-      "music": "Boombox: play or stop"
+      "music": "Boombox: play or stop",
+      "record": "record today: {set}"
     },
     "goalOn": "goal: {goal}",
     "restDay": "—",
