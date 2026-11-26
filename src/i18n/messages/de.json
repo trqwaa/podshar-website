@@ -542,7 +542,7 @@
     "role": "mops-helfer",
     "open": "Assistent öffnen",
     "close": "Assistent schliessen",
-    "placeholder": "frag, oder sag wohin",
+    "placeholder": "frag den mops",
     "send": "Senden",
     "intro": "du bist irgendwo, wo ich noch nicht war. frag, wohin du willst",
     "offline": "verbindung weg. nicht meine schuld, die kabel",
@@ -554,7 +554,7 @@
     "roleFree": "lose, zieh an der kopfzeile",
     "resize": "fenstergrösse ändern",
     "roleCoach": "mops-coach",
-    "placeholderCoach": "frag, oder sag „trag ein“"
+    "placeholderCoach": "frag oder trag ein"
   },
   "guide": {
     "lost": "keine ahnung was das war. nenn einen bereich oder frag nach was du siehst",

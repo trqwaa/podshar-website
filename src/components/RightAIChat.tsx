@@ -1208,7 +1208,7 @@ function ChatBody({
             // looks like a rendering fault. It showed up as soon as the window
             // could be made narrow, and a longer translation would have found it
             // eventually anyway.
-            className="block w-full resize-none overflow-y-auto rounded border-2 border-rule bg-canvas py-2.5 pl-3 pr-12 text-[1rem] leading-relaxed text-ink outline-none transition-colors focus:border-ink placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-ink-faint sm:text-[0.9375rem]"
+            className="block w-full resize-none overflow-y-auto rounded border-2 border-rule bg-canvas py-2.5 pl-3 pr-11 text-[1rem] leading-relaxed text-ink outline-none transition-colors focus:border-ink placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-ink-faint sm:text-[0.9375rem]"
           />
           {/* Микрофон — в правом углу поля, на первой строке снизу: растёт поле — он остаётся у края, где палец. */}
           <MicButton
@@ -1225,12 +1225,21 @@ function ChatBody({
             className="absolute bottom-[7px] right-1.5 h-9 w-9"
           />
         </div>
+        {/* Стрелка, а не слово: с микрофоном в поле «отправить» съедало
+            подсказку до «спроси. или куд…» (1.58). Высота — как у поля в одну
+            строку: те же рамка, отступы и межстрочный, внутри — квадрат в строку. */}
         <button
           type="submit"
           disabled={busy || !input.trim()}
-          className="ps-label rounded border-2 border-transparent bg-accent px-3.5 py-3 text-accent-ink transition-opacity duration-drape hover:opacity-85 disabled:opacity-30"
+          aria-label={t('send')}
+          title={t('send')}
+          className="ps-press shrink-0 rounded border-2 border-transparent bg-accent px-2.5 py-2.5 text-[1rem] leading-relaxed text-accent-ink transition-opacity duration-drape hover:opacity-85 disabled:opacity-30 sm:text-[0.9375rem]"
         >
-          {t('send')}
+          <span className="grid h-[1.625em] w-[1.625em] place-items-center">
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 8h10M9 4l4 4-4 4" />
+            </svg>
+          </span>
         </button>
       </form>
 

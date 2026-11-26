@@ -542,7 +542,7 @@
     "role": "pug helper",
     "open": "Open assistant",
     "close": "Close assistant",
-    "placeholder": "ask, or say where to",
+    "placeholder": "ask the pug",
     "send": "Send",
     "intro": "you are somewhere i have not been. ask where you want to go",
     "offline": "connection dropped. not my fault, blame the wires",
@@ -554,7 +554,7 @@
     "roleFree": "loose, drag by the header",
     "resize": "resize the window",
     "roleCoach": "pug coach",
-    "placeholderCoach": "ask, or say “log it”"
+    "placeholderCoach": "ask or log it"
   },
   "guide": {
     "lost": "no idea what that was. name a section, or ask about what you see",
