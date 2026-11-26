@@ -552,7 +552,7 @@ const TEXT_X = 722;
 const BOARD_RIGHT = 912;
 
 /**
- * Сегодня сделано: галочка мелом перед днём, лучший подход дня вместо плана
+ * Сегодня сделано: лучший подход дня цветом мела вместо плана
  * (подогнан по ширине, `board-fit.ts`), обводка дня и кружки троих. В две
  * строки кружки поднимаются к первой, вторая идёт под ними до края.
  */
@@ -573,8 +573,6 @@ function DoneRow({ y, text, crew }: { y: number; text: string; crew: string[] })
   const two = fit.lines.length > 1;
   return (
     <>
-      {/* Галочка — перед днём, на поле доски, обводка дня — сразу за ней: подход встаёт в ту же колонку, что план в остальных строках, и места ему больше. */}
-      <path d={`M664.5 ${y - 7}L667 ${y - 4.5}L671.5 ${y - 10.5}`} fill="none" className="stroke-halo" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
       <text x={TEXT_X} y={two ? y - 7.5 : y - 0.5} className="fill-halo" style={{ fontSize: fit.size }}>
         {fit.lines.map((line, i) => (
           <tspan key={i} x={TEXT_X} dy={i ? fit.size + 0.5 : 0}>

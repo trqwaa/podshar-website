@@ -9,6 +9,8 @@ import { placeForPath } from '@/lib/navigation';
 import { AssistantAvatar } from './AssistantAvatar';
 import { AssistantLauncher } from './AssistantLauncher';
 import { PULT_ASK } from './Pult';
+import { MicButton, type MicControl } from './voice/MicButton';
+import { useVoiceSend } from './voice/VoiceProvider';
 
 type Message = { id: string; role: 'assistant' | 'user'; text: string };
 
@@ -797,6 +799,10 @@ function ChatBody({
   const [draft, setDraft] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
   const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+  // Голосовой ввод (`voice/MicButton.tsx`): отпустил — вписано или сразу ушло, по настройке в профиле.
+  const voiceSend = useVoiceSend();
+  const mic = useRef<MicControl | null>(null);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
 
   /** Received from the server but not yet on screen. */
   const waiting = useRef('');
@@ -976,6 +982,8 @@ function ChatBody({
     e?.preventDefault();
     const text = (fromPult ?? input).trim();
     if (!text || busy) return;
+    // Отправил рукой, пока микрофон слушал, — запись обрывается, а не дописывает в пустое поле.
+    mic.current?.abort();
 
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'user', text }]);
     // Вопрос из пульта не трогает недописанное здесь: ушло не оно.
@@ -1155,6 +1163,11 @@ function ChatBody({
 
       {/* `items-end` so the button stays on the last line as the field grows,
           rather than floating in the middle of a four-line message. */}
+      {voiceError ? (
+        <p role="status" className="px-3 pb-1 text-xs font-medium text-loss">
+          {voiceError}
+        </p>
+      ) : null}
       <form
         onSubmit={send}
         // Docked, the form sits on the bottom edge of the screen — which, on an
@@ -1165,37 +1178,53 @@ function ChatBody({
           free ? '' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
         }`}
       >
-        <textarea
-          ref={fieldRef}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            // Enter sends, shift+Enter breaks the line — the arrangement every
-            // chat box has, and the reason a textarea here does not cost you the
-            // ability to just type and hit return. `isComposing` guards the
-            // Enter that only confirms a character being composed.
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          rows={1}
-          placeholder={coach ? t('placeholderCoach') : t('placeholder')}
-          aria-label={coach ? t('placeholderCoach') : t('placeholder')}
-          // 16px on a phone, 15 from `sm` up. Under 16, Safari on an iPhone
-          // zooms the whole page in the moment the field is tapped and leaves
-          // it zoomed — after which the page drags sideways. The one-row height
-          // above is measured from the live line-height, so it follows along.
-          //
-          // The placeholder is held to one line and cut with an ellipsis rather
-          // than allowed to wrap. An empty field is exactly one row tall by
-          // design, so a placeholder that wraps to two does not make the box
-          // taller — it gets sliced through the middle of the second line, which
-          // looks like a rendering fault. It showed up as soon as the window
-          // could be made narrow, and a longer translation would have found it
-          // eventually anyway.
-          className="min-w-0 flex-1 resize-none overflow-y-auto rounded border-2 border-rule bg-canvas px-3 py-2.5 text-[1rem] leading-relaxed text-ink outline-none transition-colors focus:border-ink placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-ink-faint sm:text-[0.9375rem]"
-        />
+        <div className="relative min-w-0 flex-1">
+          <textarea
+            ref={fieldRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter sends, shift+Enter breaks the line — the arrangement every
+              // chat box has, and the reason a textarea here does not cost you the
+              // ability to just type and hit return. `isComposing` guards the
+              // Enter that only confirms a character being composed.
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            rows={1}
+            placeholder={coach ? t('placeholderCoach') : t('placeholder')}
+            aria-label={coach ? t('placeholderCoach') : t('placeholder')}
+            // 16px on a phone, 15 from `sm` up. Under 16, Safari on an iPhone
+            // zooms the whole page in the moment the field is tapped and leaves
+            // it zoomed — after which the page drags sideways. The one-row height
+            // above is measured from the live line-height, so it follows along.
+            //
+            // The placeholder is held to one line and cut with an ellipsis rather
+            // than allowed to wrap. An empty field is exactly one row tall by
+            // design, so a placeholder that wraps to two does not make the box
+            // taller — it gets sliced through the middle of the second line, which
+            // looks like a rendering fault. It showed up as soon as the window
+            // could be made narrow, and a longer translation would have found it
+            // eventually anyway.
+            className="block w-full resize-none overflow-y-auto rounded border-2 border-rule bg-canvas py-2.5 pl-3 pr-12 text-[1rem] leading-relaxed text-ink outline-none transition-colors focus:border-ink placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-ink-faint sm:text-[0.9375rem]"
+          />
+          {/* Микрофон — в правом углу поля, на первой строке снизу: растёт поле — он остаётся у края, где палец. */}
+          <MicButton
+            control={mic}
+            base={() => input}
+            onText={setInput}
+            onError={setVoiceError}
+            onDone={(text, heard) => {
+              fieldRef.current?.focus();
+              if (!voiceSend || !heard || !text.trim() || busyRef.current) return;
+              setInput('');
+              void sendRef.current?.(undefined, text);
+            }}
+            className="absolute bottom-[7px] right-1.5 h-9 w-9"
+          />
+        </div>
         <button
           type="submit"
           disabled={busy || !input.trim()}

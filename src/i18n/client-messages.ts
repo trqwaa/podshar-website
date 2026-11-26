@@ -57,7 +57,8 @@ export const SIGNED_IN = [
   'pult',
   'news',
   'people',
-  'connections'
+  'connections',
+  'voice'
 ] as const;
 
 /**
@@ -68,7 +69,7 @@ export const SIGNED_IN = [
  * на каждой странице сайта, включая календарь и поезда. Внутри зала шторка и
  * мопс читают свой, внешний провайдер; компоненты зала — этот.
  */
-export const GYM = ['gym', 'calendar.prev', 'calendar.next', 'calendar.clear', 'calendar.noDate'] as const;
+export const GYM = ['gym', 'voice', 'calendar.prev', 'calendar.next', 'calendar.clear', 'calendar.noDate'] as const;
 
 /**
  * Загрузки из Strong, FatSecret и Zepp Life на странице настроек (1.55) —

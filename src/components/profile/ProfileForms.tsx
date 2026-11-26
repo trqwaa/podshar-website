@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useMemo, useState } from 'react';
+import { useActionState, useMemo, useState, useTransition } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -19,6 +19,8 @@ import {
 import type { Born } from '@/lib/birthdays';
 import { routing, LOCALE_LABELS, type Locale } from '@/i18n/routing';
 import { AVATAR_PRESETS, MemberAvatar } from './MemberAvatar';
+import { useVoiceSend } from '../voice/VoiceProvider';
+import { saveVoiceSend } from '@/lib/voice/actions';
 
 /**
  * The forms on the profile page, plus the owner's invite and birthday boxes.
@@ -559,5 +561,52 @@ export function GameAccountForm({
         ) : null}
       </Section>
     </form>
+  );
+}
+
+/**
+ * Голосовой ввод (`voice/MicButton.tsx`): отпустил микрофон — сразу
+ * отправить или только вписать текстом. Переключается сразу, без кнопки
+ * «сохранить»: это одна галка, а не форма. Не сохранилось — встаёт обратно.
+ */
+export function VoiceForm() {
+  const t = useTranslations('profile');
+  const saved = useVoiceSend();
+  const [send, setSend] = useState(saved);
+  const [failed, setFailed] = useState(false);
+  const [, start] = useTransition();
+  const flip = () => {
+    const next = !send;
+    setSend(next);
+    setFailed(false);
+    start(async () => {
+      const result = await saveVoiceSend({ send: next }).catch(() => ({ error: 'failed' }));
+      if (result.error) {
+        setSend(!next);
+        setFailed(true);
+      }
+    });
+  };
+  return (
+    <Section title={t('voiceTitle')} hint={t('voiceHint')}>
+      <button type="button" role="switch" aria-checked={send} onClick={flip} className="group flex items-center justify-between gap-4 text-left">
+        <span className="flex flex-col gap-0.5">
+          <span className="font-semibold text-ink">{t('voiceSend')}</span>
+          <span className="text-sm text-ink-muted">{send ? t('voiceSendOn') : t('voiceSendOff')}</span>
+        </span>
+        <span className={`relative h-8 w-14 shrink-0 rounded-full border-2 transition-colors ${send ? 'border-accent bg-accent' : 'border-rule bg-sunk group-hover:border-ink-faint'}`}>
+          <span
+            className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full transition-[left,background-color] duration-200 motion-reduce:transition-none ${
+              send ? 'left-[calc(100%-1.6rem)] bg-accent-ink' : 'left-0.5 bg-ink-muted'
+            }`}
+          />
+        </span>
+      </button>
+      {failed ? (
+        <p role="status" className="-mt-2 text-sm font-medium text-loss">
+          {t('voiceFailed')}
+        </p>
+      ) : null}
+    </Section>
   );
 }

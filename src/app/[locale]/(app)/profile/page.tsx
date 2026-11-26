@@ -13,7 +13,8 @@ import {
   IdentityForm,
   InviteForm,
   PasswordForm,
-  SessionsForm
+  SessionsForm,
+  VoiceForm
 } from '@/components/profile/ProfileForms';
 import { birthdayOf, birthdaysOf } from '@/lib/birthdays';
 import { dayKey } from '@/lib/calendar/scales';
@@ -125,6 +126,11 @@ export default async function ProfilePage({
           pushKey={process.env.VAPID_PUBLIC_KEY ?? null}
           sleepUrl={`${CANONICAL_ORIGIN}/api/gym/sleep`}
         />
+      </div>
+
+      {/* Голосовой ввод: отправлять ли сразу, как замолчал. */}
+      <div id="voice" className="animate-rise-in scroll-mt-20 [animation-delay:108ms]">
+        <VoiceForm />
       </div>
 
       {/* Загрузки из чужих приложений — переехали сюда из зала (1.55). */}

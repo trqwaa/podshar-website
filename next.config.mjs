@@ -54,8 +54,9 @@ const BUILD = buildInfo();
  *     secret should not depend on which browser someone happens to use.
  *   nosniff   a file is what its content type says, not what the browser guesses.
  *   Permissions-Policy   the camera only for the site itself — the barcode scanner
- *                        in the food diary (1.53); no microphone or location, so it
- *     says so, and a script that got in somehow could not ask for them either.
+ *                        in the food diary (1.53) — and the microphone the same way,
+ *     for voice input to the dog and the food diary; no location, so it says so,
+ *     and a script that got in somehow could not ask for it either.
  *   Cross-Origin-Opener-Policy   a page this site links to gets no handle back
  *     on our window.
  *
@@ -79,7 +80,7 @@ const SECURITY_HEADERS = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   {
     key: 'Permissions-Policy',
-    value: 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
+    value: 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()'
   },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000' }

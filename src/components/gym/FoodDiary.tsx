@@ -12,6 +12,8 @@ import type { MealItem } from '@/lib/gym/food-estimate';
 import { foodOf, macrosFor, recentKey, searchFoods, type Food } from '@/lib/gym/foods';
 import type { Targets } from '@/lib/gym/norms';
 import { FoodPhoto } from './FoodPhoto';
+import { MicButton, type MicControl } from '../voice/MicButton';
+import { useVoiceSend } from '../voice/VoiceProvider';
 import { AppleIcon, CheckIcon, MoonIcon, PencilIcon, SunIcon, SunriseIcon, TrashIcon } from './icons';
 import { MEALS, MealSwitch, type Meal } from './MealSwitch';
 import { BUTTON, CHIP, CHIP_OFF, ErrorLine, GHOST, INPUT, parseNumber, useGymAction } from './ui';
@@ -278,17 +280,22 @@ function QuickAdd({ day, initialMeal, recent }: { day: string; initialMeal: Meal
   const [busy, start] = useTransition();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [micProblem, setMicProblem] = useState<string | null>(null);
   const [offline, setOffline] = useState<string | null>(null);
   const [extra, setExtra] = useState<'custom' | Food | null>(null);
   const field = useRef<HTMLInputElement | null>(null);
+  // Голосом — как словами: отпустил микрофон, и сказанное в поле или сразу у мопса, по настройке в профиле.
+  const voiceSend = useVoiceSend();
+  const mic = useRef<MicControl | null>(null);
   const { run, pending, error } = useGymAction();
   const options = useMemo(() => (offline ? searchFoods(offline, locale, 6) : []), [offline, locale]);
 
   const say = (key: string) => (t.has(`errors.${key}`) ? t(`errors.${key}`) : t('errors.generic'));
 
-  const send = () => {
-    const said = text.trim();
+  const send = (spoken?: string) => {
+    const said = (spoken ?? text).trim();
     if (said.length < 2 || busy) return;
+    mic.current?.abort();
     setProblem(null);
     setOffline(null);
     setSaved(null);
@@ -335,7 +342,18 @@ function QuickAdd({ day, initialMeal, recent }: { day: string; initialMeal: Meal
           autoComplete="off"
           placeholder={t('food.quickPlaceholder')}
           aria-label={t('food.quickTitle')}
-          className={`${INPUT} w-full rounded-full py-3 pl-4 pr-14`}
+          className={`${INPUT} w-full rounded-full py-3 pl-4 pr-[5.75rem]`}
+        />
+        <MicButton
+          control={mic}
+          base={() => text}
+          onText={setText}
+          onError={setMicProblem}
+          onDone={(said, heard) => {
+            field.current?.focus();
+            if (voiceSend && heard) send(said);
+          }}
+          className="absolute right-[3.05rem] top-1/2 h-9 w-9 -translate-y-1/2"
         />
         <button
           type="submit"
@@ -408,6 +426,11 @@ function QuickAdd({ day, initialMeal, recent }: { day: string; initialMeal: Meal
       {problem ? (
         <p role="status" className="text-sm font-medium text-loss">
           {say(problem)}
+        </p>
+      ) : null}
+      {micProblem ? (
+        <p role="status" className="text-sm font-medium text-loss">
+          {micProblem}
         </p>
       ) : null}
       <ErrorLine message={error} />

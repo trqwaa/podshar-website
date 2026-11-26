@@ -978,7 +978,13 @@
     "birthdaysTitle": "geburtstage",
     "birthdaysHint": "wer was eingetragen hat. freischalten löscht das datum, dann kann man es neu eintragen",
     "birthdaysNone": "noch nicht eingetragen",
-    "birthdaysUnlock": "freischalten"
+    "birthdaysUnlock": "freischalten",
+    "voiceTitle": "spracheingabe",
+    "voiceHint": "ein mikrofon im feld des mopses und bei „was hast du gegessen?“ in der ernährung. erkennen tut der browser selbst: chrome über server von google, safari über apple. firefox hat keins.",
+    "voiceSend": "senden, sobald ich still bin",
+    "voiceSendOn": "sprechen, drei sekunden pause oder nochmal tippen — die nachricht ist raus",
+    "voiceSendOff": "das gesagte landet als text im feld — korrigieren und selbst senden",
+    "voiceFailed": "nicht gespeichert, versuch’s nochmal"
   },
   "reset": {
     "title": "passwort vergessen",
@@ -1795,5 +1801,13 @@
     "train": "heute im plan: {title}. nicht drücken",
     "rest": "heute ruhetag. iss dein eiweiss und schlaf ordentlich",
     "workout": "training"
+  },
+  "voice": {
+    "start": "Per Stimme eingeben",
+    "stop": "Zuhören beenden",
+    "denied": "das mikrofon ist gesperrt — erlaube es dieser seite in den browser-einstellungen",
+    "network": "die spracherkennung braucht internet",
+    "noMic": "kein mikrofon gefunden",
+    "failed": "nicht verstanden, versuch’s nochmal"
   }
 }

@@ -978,7 +978,13 @@
     "birthdaysTitle": "birthdays",
     "birthdaysHint": "who has set what. unlock one and the date is cleared, so they can set it again",
     "birthdaysNone": "not set yet",
-    "birthdaysUnlock": "unlock"
+    "birthdaysUnlock": "unlock",
+    "voiceTitle": "voice input",
+    "voiceHint": "a microphone in the dog's field and in “what did you eat?” on the food page. your browser does the listening: chrome through google's servers, safari through apple's. firefox has none.",
+    "voiceSend": "send when i stop talking",
+    "voiceSendOn": "speak, pause three seconds or tap again — the message is sent",
+    "voiceSendOff": "what you said lands in the field as text — fix it and send it yourself",
+    "voiceFailed": "didn't save, try again"
   },
   "reset": {
     "title": "forgot your password",
@@ -1795,5 +1801,13 @@
     "train": "today on the plan: {title}. don’t bail",
     "rest": "rest day today. eat your protein and sleep properly",
     "workout": "workout"
+  },
+  "voice": {
+    "start": "Speak instead of typing",
+    "stop": "Stop listening",
+    "denied": "the microphone is blocked — allow it for this site in your browser settings",
+    "network": "speech recognition needs the internet",
+    "noMic": "no microphone found",
+    "failed": "didn't catch that, try again"
   }
 }

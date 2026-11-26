@@ -9,6 +9,7 @@ import { Birthday } from '@/components/Birthday';
 import { DailySplash } from '@/components/DailySplash';
 import { PatchList } from '@/components/Patches';
 import { PresenceBeat } from '@/components/Presence';
+import { VoiceProvider } from '@/components/voice/VoiceProvider';
 import { readSession } from '@/lib/auth/session';
 import { guestModeAllowed } from '@/lib/auth/config';
 import { birthdayOf, isBirthday } from '@/lib/birthdays';
@@ -19,6 +20,7 @@ import { EPIC_COOKIE, SPLASH_COOKIE } from '@/lib/epic-keys';
 import { getCurrentMember } from '@/lib/session';
 import { resolveLocale } from '@/lib/locale';
 import { moodAt } from '@/lib/sun';
+import { voiceSendOf } from '@/lib/voice/pref';
 
 /**
  * The signed-in half of the site.
@@ -50,14 +52,16 @@ export default async function AppLayout({
 
   // Read only after the gate above has let the visitor through: the strings
   // behind the login are not built at all for someone who is being sent away.
-  const [profile, messages, tHome, jar, birthday] = await Promise.all([
+  const [profile, messages, tHome, jar, birthday, voiceSend] = await Promise.all([
     getCurrentMember(),
     clientMessages(locale, SIGNED_IN),
     getTranslations({ locale, namespace: 'home' }),
     cookies(),
     // Своя дата рождения и поздравляли ли в этом году. Сбой базы стоит
     // поздравления, а не сайта.
-    session ? birthdayOf(session.userId).catch(() => null) : null
+    session ? birthdayOf(session.userId).catch(() => null) : null,
+    // Голосовой ввод: отправлять ли сразу (`lib/voice/pref.ts`). Сбой базы — текстом.
+    session ? voiceSendOf(session.userId).catch(() => false) : false
   ]);
 
   // The epic lines (`lib/epic.ts`), picked here so that one line travels to the
@@ -90,14 +94,16 @@ export default async function AppLayout({
           which a client dialog cannot do. It costs a few kilobytes on every
           page and buys a panel that opens instantly, with no spinner and no
           second request. */}
-      <AppShell
-        profile={profile}
-        patches={<PatchList locale={locale} />}
-        telegram={telegramInvite()}
-        epic={epic}
-      >
-        {children}
-      </AppShell>
+      <VoiceProvider send={voiceSend}>
+        <AppShell
+          profile={profile}
+          patches={<PatchList locale={locale} />}
+          telegram={telegramInvite()}
+          epic={epic}
+        >
+          {children}
+        </AppShell>
+      </VoiceProvider>
       {splash ? (
         <DailySplash
           line={splash.line}
