@@ -10,7 +10,7 @@ import { sharedDayIndex } from '@/lib/day';
 import { GymDoors } from '@/components/gym/GymDoors';
 import { gymContext, gymMood } from '@/lib/gym/context';
 import { foodDayFace } from '@/lib/gym/critic';
-import { foodDay, foodTotals, gymProfile, recentFoods } from '@/lib/gym/data';
+import { foodDay, foodTotals, gymProfile, recentFoods, trainedOn } from '@/lib/gym/data';
 import { DEFAULTS, targetsFor } from '@/lib/gym/norms';
 import { pantryOf } from '@/lib/gym/pantry';
 import { resolveLocale } from '@/lib/locale';
@@ -148,6 +148,7 @@ export default async function FoodPage({
         </aside>
       </section>
       <GymDoors
+        trained={member ? await trainedOn(member.id, today) : null}
         current="food"
         query={whoQuery}
         mood={gymMood(query.mood, Date.now())}

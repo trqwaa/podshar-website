@@ -2,9 +2,11 @@ import { Link } from '@/i18n/routing';
 import type { Mood } from '@/lib/sun';
 import type { FridgeGroup } from '@/lib/gym/foods';
 import { FOOD_BOTTOM, FoodIcon } from './fridge-food';
+import { PLATE_H, platesFor } from './plates';
 import { CHROME, IRON, IRON_EDGE, RUST, STEEL, WOOD, floorOf, wallOf } from './basement-colors';
 
 export type Room = 'training' | 'food' | 'sleep';
+export type DoorTrained = { barKg: number | null; sets: number; record: boolean };
 
 const PATH: Record<Room, '/gym/training' | '/gym/food' | '/gym/sleep'> = { training: '/gym/training', food: '/gym/food', sleep: '/gym/sleep' };
 const ORDER: Room[] = ['training', 'food', 'sleep'];
@@ -119,8 +121,13 @@ function Dumbbell({ x, y, size = 1, tilt = 0 }: { x: number; y: number; size?: n
  * Стойка со штангой — в тренировку. Вокруг то, что валяется в любом подвальном
  * зале: скакалка на гвозде, гиря, гантели на полу, бутылка воды. Дальше по
  * стене — ряд гантелей, скамья с блином, груша и зеркало.
+ *
+ * Сегодня была тренировка — на грифе блины по весу лучшего подхода со штангой,
+ * мел на хвате и на полу, а за рекорд — медаль на перекладине. Как в подвале.
  */
-function Rack() {
+function Rack({ trained }: { trained: DoorTrained | null }) {
+  const plates = platesFor(trained?.barKg ?? null);
+  const chalk = trained ? Math.min(6, Math.max(2, Math.ceil(trained.sets / 3))) : 0;
   return (
     <>
       {/* Груша на цепи от трубы — дальше всех. */}
@@ -177,14 +184,53 @@ function Rack() {
       </g>
       <g className="gd-bar">
         <rect x={42} y={49} width={156} height={4} rx={2} className="fill-sunk" />
-        {[48, 57, 183, 192].map((x, i) => (
-          <rect key={x} x={x - 4} y={i % 3 === 0 ? 33 : 37} width={8} height={i % 3 === 0 ? 36 : 28} rx={2} style={{ fill: i % 3 === 0 ? IRON : IRON_EDGE }} />
-        ))}
+        {plates.length
+          ? plates.flatMap((kg, i) =>
+              [
+                [57, 48][i],
+                [183, 192][i]
+              ].map((x) => <rect key={`${x}-${kg}`} x={x - 4} y={51 - PLATE_H[kg] / 4} width={8} height={PLATE_H[kg] / 2} rx={2} style={{ fill: i ? IRON_EDGE : IRON }} />)
+            )
+          : [48, 57, 183, 192].map((x, i) => (
+              <rect key={x} x={x - 4} y={i % 3 === 0 ? 33 : 37} width={8} height={i % 3 === 0 ? 36 : 28} rx={2} style={{ fill: i % 3 === 0 ? IRON : IRON_EDGE }} />
+            ))}
+        {/* Мел на хвате — после сегодняшней тренировки. */}
+        {trained ? (
+          <g className="fill-surface/75">
+            <rect x={96} y={49} width={8} height={4} rx={1.5} />
+            <rect x={136} y={49} width={8} height={4} rx={1.5} />
+          </g>
+        ) : null}
       </g>
       {/* Лямки на крюке и мел в миске. */}
       <path d="M78 60C77 70 81 78 78 86M82 60C82 71 86 79 83 88" style={{ stroke: LEATHER }} strokeWidth={2.4} fill="none" strokeLinecap="round" />
       <path d="M196 88H218L215 94H199Z" style={{ fill: STEEL }} />
-      <path d="M198 88C201 84 213 84 216 88Z" className="fill-surface" />
+      <path d={trained ? "M199 88C203 86 211 86 215 88Z" : "M198 88C201 84 213 84 216 88Z"} className="fill-surface" />
+      {chalk ? (
+        <g className="fill-surface/55">
+          {[
+            [192, 104, 3, 1.2],
+            [60, 106, 2.6, 1],
+            [176, 107, 2.4, 1],
+            [210, 106, 3.2, 1.2],
+            [86, 105, 2, 0.9],
+            [160, 104, 2.2, 0.9]
+          ]
+            .slice(0, chalk)
+            .map(([cx, cy, rx, ry]) => (
+              <ellipse key={cx} cx={cx} cy={cy} rx={rx} ry={ry} />
+            ))}
+          <path d="M167 62c2-1 4-1 5 1l.5 5c-2 1-4 1-5.5 0z" opacity={0.7} />
+        </g>
+      ) : null}
+      {/* Рекорд сегодня — медаль на перекладине. */}
+      {trained?.record ? (
+        <g>
+          <path d="M116 27L120 37L124 27" fill="none" className="stroke-loss" strokeWidth={2.2} strokeLinejoin="round" />
+          <circle cx={120} cy={41} r={5} style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 55%, rgb(var(--halo)))' }} className="stroke-ink/50" strokeWidth={0.8} />
+          <circle cx={120} cy={41} r={2.6} fill="none" className="stroke-amber" strokeWidth={0.8} />
+        </g>
+      ) : null}
       <g className="gd-puff fill-surface/80">
         <circle cx={203} cy={80} r={3} />
         <circle cx={209} cy={76} r={3.8} />
@@ -420,6 +466,7 @@ export function GymDoors({
   query,
   mood,
   food = [],
+  trained = null,
   words
 }: {
   current: Room;
@@ -428,6 +475,8 @@ export function GymDoors({
   mood: Mood;
   /** Что записано сегодня в питании того, чей дневник открыт, — внутри холодильника. */
   food?: FridgeGroup[];
+  /** Законченная сегодня тренировка того, чей дневник открыт, — следы на стойке. */
+  trained?: DoorTrained | null;
   words: { title: string; rooms: Record<Room, { label: string; hint: string }> };
 }) {
   return (
@@ -440,7 +489,7 @@ export function GymDoors({
             <span className="relative block">
               <svg viewBox="0 0 240 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true" className="block aspect-[2/1] w-full sm:aspect-auto sm:h-36 lg:h-44">
                 <Wall mood={mood} room={room} />
-                {room === 'training' ? <Rack /> : room === 'food' ? <Fridge food={food} /> : <Mattress mood={mood} />}
+                {room === 'training' ? <Rack trained={trained} /> : room === 'food' ? <Fridge food={food} /> : <Mattress mood={mood} />}
               </svg>
               {/* Старое дерево рамы — дверь в подвал, а не карточка. По краю
                   двери, а не кадра: кадр на широком экране уже двери. */}

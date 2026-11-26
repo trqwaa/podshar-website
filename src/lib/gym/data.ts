@@ -6,7 +6,7 @@ import { birthdayOf } from '@/lib/birthdays';
 import { zurichMidnight } from '@/lib/calendar/events';
 import { dayKey, shiftDay } from '@/lib/calendar/scales';
 import { recentHiddenKey } from './diary';
-import { kindOf, oneRepMax, trainsOn, type Kind } from './exercises';
+import { exerciseOf, kindOf, oneRepMax, trainsOn, type Kind } from './exercises';
 import { fridgeGroupOf, recentKey, type FridgeGroup } from './foods';
 import {
   DEFAULTS,
@@ -244,6 +244,20 @@ export async function activeWorkout(userId: string): Promise<WorkoutView | null>
     include: { sets: { orderBy: [{ block: 'asc' }, { index: 'asc' }], select: SET_FIELDS } }
   });
   return row ? toWorkout(row) : null;
+}
+
+/**
+ * Тренировка за день — для двери «качалка» внизу других страниц зала: вес
+ * самого тяжёлого подхода со штангой, сколько подходов и был ли рекорд.
+ * Не было законченной тренировки — `null`.
+ */
+export async function trainedOn(userId: string, day: string): Promise<{ barKg: number | null; sets: number; record: boolean } | null> {
+  const done = (await recentWorkouts(userId, 6)).filter((w) => w.finishedAt !== null && dayKey(new Date(w.finishedAt)) === day);
+  if (!done.length) return null;
+  const sets = done.flatMap((w) => w.sets.filter((set) => set.done && !set.warmup));
+  const barKg = Math.max(0, ...sets.filter((set) => set.weight && exerciseOf(set.exercise)?.gear === 'barbell').map((set) => set.weight!)) || null;
+  const record = (await recordsOf(userId)).some((r) => r.best.weight && dayKey(new Date(r.best.at)) === day);
+  return { barKg, sets: sets.length, record };
 }
 
 export async function recentWorkouts(userId: string, limit = 12): Promise<WorkoutView[]> {

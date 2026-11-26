@@ -8,6 +8,7 @@ import { Link } from '@/i18n/routing';
 import type { Showcase } from '@/lib/gym/exercises';
 import type { FridgeGroup } from '@/lib/gym/foods';
 import { FOOD_BOTTOM, FoodIcon, stocked } from './fridge-food';
+import { PLATE_H, platesFor } from './plates';
 import type { Mood } from '@/lib/sun';
 import type { Condition } from '@/lib/weather';
 import { CHROME, INK, IRON, IRON_EDGE, RUST, SOVIET, STEEL, WALL, WOOD } from './basement-colors';
@@ -519,25 +520,6 @@ function Clock({ x, y }: { x: number; y: number }) {
     </g>
   );
 }
-
-/**
- * Блины на одну сторону грифа по весу лучшего подхода со штангой: гриф 20 кг,
- * остальное поровну — двадцатки, потом десятка или пятёрка. Не больше двух на
- * сторону: на стойке подвала больше и не повесить.
- */
-function platesFor(kg: number | null): number[] {
-  if (!kg || kg <= 20) return [];
-  let side = (kg - 20) / 2;
-  const out: number[] = [];
-  while (side >= 20 && out.length < 2) {
-    out.push(20);
-    side -= 20;
-  }
-  if (out.length < 2 && side >= 10) out.push(10);
-  else if (out.length < 2 && side >= 5) out.push(5);
-  return out;
-}
-const PLATE_H: Record<number, number> = { 20: 74, 10: 56, 5: 40 };
 
 /** Доска с планом мелом. Справа в каждой строке — кружки с буквами: кто из троих в этот день качается. */
 function Board({ board, goal }: { board: BoardRow[]; goal: string }) {
