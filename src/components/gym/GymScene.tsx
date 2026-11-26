@@ -1152,7 +1152,10 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
               <line key={y} x1={802} y1={y} x2={922} y2={y} className="stroke-ink/25" strokeWidth={2} />
             ))}
             {onShelves.map((kind, i) => (
-              <FoodIcon key={`${kind}-${i}`} kind={kind} x={813 + (i % 4) * 33} y={[384, 410, 436][Math.floor(i / 4)] - FOOD_BOTTOM[kind]} />
+              // Съеденное сегодня — в полную силу, запас бледнее: сразу видно, что ели.
+              <g key={`${kind}-${i}`} opacity={i < s.food.length ? 1 : 0.45}>
+                <FoodIcon kind={kind} x={813 + (i % 4) * 33} y={[384, 410, 436][Math.floor(i / 4)] - FOOD_BOTTOM[kind]} />
+              </g>
             ))}
             <rect x={794} y={302} width={136} height={50} rx={14} fill={`url(#${id}-fridge)`} />
             <line x1={794} y1={354} x2={930} y2={354} className="stroke-ink/30" strokeWidth={3} />

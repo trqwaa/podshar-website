@@ -28,7 +28,16 @@ export const FOOD_BOTTOM: Record<FridgeGroup, number> = {
   juice: 8,
   coffee: 7,
   beer: 8,
-  energy: 8
+  energy: 8,
+  banana: 5,
+  chocomilk: 8,
+  cookies: 6,
+  croissant: 5,
+  tea: 7,
+  redbull: 8,
+  monster: 8,
+  protein: 8,
+  skyr: 7
 };
 
 /** То, что съедено сегодня, — у холодильника и на его полках. */
@@ -187,6 +196,83 @@ export function FoodIcon({ kind, x, y }: { kind: FridgeGroup; x: number; y: numb
         <>
           <rect x={-5} y={-14} width={10} height={22} rx={2} className="fill-deep stroke-ink/50" strokeWidth={1} />
           <path d="M1-10L-3-2H1L-1 4L4-5H0Z" className="fill-win" />
+        </>
+      );
+    case 'banana':
+      return g(
+        <>
+          <path d="M-12-2C-6 7 7 7 12-6C7 1-5 2-12-2Z" className="fill-halo stroke-amber/80" strokeWidth={1.2} />
+          <path d="M11-6L13-9" className="stroke-ink/60" strokeWidth={1.6} strokeLinecap="round" />
+          <path d="M-12-2L-13 0" className="stroke-ink/50" strokeWidth={1.4} strokeLinecap="round" />
+        </>
+      );
+    case 'chocomilk':
+      return g(
+        <>
+          <path d="M-6-8L-3-14H3L6-8V8H-6Z" style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 55%, rgb(var(--ink)))' }} className="stroke-ink/50" strokeWidth={1} />
+          <rect x={-6} y={-5} width={12} height={6} className="fill-surface/85" />
+          <path d="M3-14V-18" className="stroke-loss/80" strokeWidth={1.6} strokeLinecap="round" />
+        </>
+      );
+    case 'cookies':
+      return g(
+        <>
+          {[0, -5, -10].map((dy) => (
+            <g key={dy}>
+              <ellipse cx={0} cy={dy + 4} rx={8} ry={2.6} className="fill-ink/85" />
+              <rect x={-7} y={dy + 1.6} width={14} height={1.4} className="fill-surface" />
+              <ellipse cx={0} cy={dy + 1} rx={8} ry={2.6} className="fill-ink/80 stroke-surface/30" strokeWidth={0.5} />
+            </g>
+          ))}
+        </>
+      );
+    case 'croissant':
+      return g(
+        <>
+          <path d="M-14 3C-12-7 12-7 14 3C11 1 9 1 7 2C5-2 2-3 0-3C-2-3-5-2-7 2C-9 1-11 1-14 3Z" style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 55%, rgb(var(--surface)))' }} className="stroke-ink/50" strokeWidth={1} />
+          <path d="M-7 2C-6-2-5-4-4-5M0-3V-7M7 2C6-2 5-4 4-5" fill="none" style={{ stroke: 'color-mix(in oklab, rgb(var(--amber)) 50%, rgb(var(--ink)))' }} strokeWidth={1.1} />
+        </>
+      );
+    case 'tea':
+      return g(
+        <>
+          <path d="M-7-5H6V4C6 7 4 8 0 8C-4 8-7 7-7 4Z" className="fill-surface stroke-ink/50" strokeWidth={1} />
+          <path d="M6-2C10-2 10 3 6 3" fill="none" className="stroke-ink/50" strokeWidth={1.4} />
+          <rect x={-6} y={-4} width={11} height={2.5} className="fill-amber/60" />
+          <path d="M-2-4V-12" className="stroke-ink/50" strokeWidth={0.8} />
+          <rect x={-4.5} y={-16} width={5} height={4} className="fill-win/80" />
+        </>
+      );
+    case 'redbull':
+      return g(
+        <>
+          <rect x={-4} y={-15} width={8} height={23} rx={1.6} className="fill-water stroke-ink/50" strokeWidth={1} />
+          <rect x={-4} y={-15} width={8} height={11} rx={1.6} className="fill-deep/80" />
+          <circle cx={0} cy={0} r={2.4} className="fill-halo" />
+          <path d="M-3 4L0 1L3 4" fill="none" className="stroke-loss" strokeWidth={1.2} />
+        </>
+      );
+    case 'monster':
+      return g(
+        <>
+          <rect x={-5} y={-14} width={10} height={22} rx={2} className="fill-ink stroke-ink/50" strokeWidth={1} />
+          <path d="M-3-9L-2 3M0-10L0 3M3-9L2 3" className="stroke-win" strokeWidth={1.4} strokeLinecap="round" />
+        </>
+      );
+    case 'protein':
+      return g(
+        <>
+          <path d="M-3-14H3V-11C5-9 5-7 5-5V8H-5V-5C-5-7-5-9-3-11Z" className="fill-surface stroke-ink/50" strokeWidth={1} />
+          <rect x={-3.5} y={-16} width={7} height={3} rx={1} className="fill-ink/80" />
+          <rect x={-5} y={-3} width={10} height={6} className="fill-note-sky" />
+        </>
+      );
+    case 'skyr':
+      return g(
+        <>
+          <path d="M-8-5H8L6 7H-6Z" className="fill-surface stroke-ink/50" strokeWidth={1} />
+          <rect x={-8.6} y={-7} width={17.2} height={2.6} rx={1} className="fill-note-sky stroke-ink/40" strokeWidth={0.6} />
+          <rect x={-5} y={-1} width={10} height={3} className="fill-water" />
         </>
       );
     case 'fish':

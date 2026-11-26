@@ -233,7 +233,9 @@ export function macrosFor(item: Food, grams: number) {
  */
 export type FridgeGroup =
   | 'burger' | 'fries' | 'soda' | 'pizza' | 'doner' | 'chicken' | 'rice' | 'shaker' | 'eggs' | 'veg' | 'fruit'
-  | 'sweets' | 'dairy' | 'fish' | 'bread' | 'nuts' | 'water' | 'juice' | 'coffee' | 'beer' | 'energy';
+  | 'sweets' | 'dairy' | 'fish' | 'bread' | 'nuts' | 'water' | 'juice' | 'coffee' | 'beer' | 'energy'
+  // Самое частое у самих троих (по дневникам на 26 ноября 2026) — своими рисунками.
+  | 'banana' | 'chocomilk' | 'cookies' | 'croissant' | 'tea' | 'redbull' | 'monster' | 'protein' | 'skyr';
 
 const GROUP_OF: Record<string, FridgeGroup> = {
   'big-mac': 'burger', cheeseburger: 'burger', whopper: 'burger', 'hot-dog': 'burger', 'fried-chicken': 'burger', nuggets: 'burger',
@@ -248,9 +250,9 @@ const GROUP_OF: Record<string, FridgeGroup> = {
   whey: 'shaker', 'protein-bar': 'shaker',
   eggs: 'eggs', 'egg-whites': 'eggs',
   broccoli: 'veg', salad: 'veg', 'greek-salad': 'veg', avocado: 'veg', borscht: 'veg',
-  banana: 'fruit', apple: 'fruit', orange: 'fruit', berries: 'fruit',
-  gummies: 'sweets', 'ice-cream': 'sweets', 'dark-chocolate': 'sweets', croissant: 'sweets', honey: 'sweets', 'instant-noodles': 'sweets',
-  'cottage-cheese': 'dairy', skyr: 'dairy', 'greek-yogurt': 'dairy', milk: 'dairy', kefir: 'dairy', cheese: 'dairy', syrniki: 'dairy', blini: 'dairy',
+  banana: 'banana', apple: 'fruit', orange: 'fruit', berries: 'fruit',
+  gummies: 'sweets', 'ice-cream': 'sweets', 'dark-chocolate': 'sweets', croissant: 'croissant', honey: 'sweets', 'instant-noodles': 'sweets',
+  'cottage-cheese': 'dairy', skyr: 'skyr', 'greek-yogurt': 'skyr', milk: 'dairy', kefir: 'dairy', cheese: 'dairy', syrniki: 'dairy', blini: 'dairy',
   salmon: 'fish', tuna: 'fish', sushi: 'fish'
 };
 
@@ -258,6 +260,17 @@ const GROUP_OF: Record<string, FridgeGroup> = {
 export function fridgeGroupOf(food: string | null, name: string): FridgeGroup | null {
   if (food && GROUP_OF[food]) return GROUP_OF[food];
   const n = ` ${name.toLowerCase()} `;
+  // Сначала точное и частое у своих, потом общее: «шоколадное молоко» — не просто молоко,
+  // «red bull» — не просто энергетик, «шоколадный круассан» — круассан, а не шоколад.
+  if (/шоколадн\S* молок|какао|kakao|schoko ?milch|choco(late)? milk|ovomaltine/.test(n)) return 'chocomilk';
+  if (/круасан|круассан|croissant|gipfeli|gipfel/.test(n)) return 'croissant';
+  if (/орео|oreo|печень|печив|cookie|keks|kekse/.test(n)) return 'cookies';
+  if (/банан|banana|banane/.test(n)) return 'banana';
+  if (/red ?bull|ред ?бул|редбул/.test(n)) return 'redbull';
+  if (/monster|монстр/.test(n)) return 'monster';
+  if (/protein drink|protein ?shake drink|high ?protein|протеинов\S* напит|протеїнов\S* напо|yopro|ehrmann/.test(n)) return 'protein';
+  if (/скир|skyr|йогурт|йогурт|yogurt|joghurt/.test(n)) return 'skyr';
+  if (/ чай| tea | tee |matcha|матча/.test(n)) return 'tea';
   if (/бургер|burger|мак|whopper|воппер/.test(n)) return 'burger';
   if (/пицц|піц|pizza/.test(n)) return 'pizza';
   if (/шаурм|шаверм|д[её]нер|doner|döner|kebab|кебаб/.test(n)) return 'doner';
@@ -265,7 +278,7 @@ export function fridgeGroupOf(food: string | null, name: string): FridgeGroup | 
   if (/энергетик|енергетик|energy|red bull|редбул|monster|монстр/.test(n)) return 'energy';
   if (/ кола|cola|пепси|pepsi|фанта|fanta|спрайт|sprite|лимонад|limonade|lemonade/.test(n)) return 'soda';
   if (/ сок|сік|juice|saft|смузи|smoothie|морс/.test(n)) return 'juice';
-  if (/кофе|кава|coffee|kaffee|латте|latte|капучино|cappuccino|эспрессо|espresso| чай| tea | tee /.test(n)) return 'coffee';
+  if (/кофе|кава|coffee|kaffee|латте|latte|капучино|cappuccino|эспрессо|espresso/.test(n)) return 'coffee';
   if (/ вода| water|wasser|минералк|мінералк/.test(n)) return 'water';
   if (/хлеб|хліб|bread|brot|тост|toast|батон|багет|baguette/.test(n)) return 'bread';
   if (/орех|горіх|арахис|арахіс|nuts|nüsse|mandel|миндал/.test(n)) return 'nuts';
