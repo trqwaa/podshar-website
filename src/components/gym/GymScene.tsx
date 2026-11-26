@@ -9,6 +9,7 @@ import type { Showcase } from '@/lib/gym/exercises';
 import type { FridgeGroup } from '@/lib/gym/foods';
 import { FOOD_BOTTOM, FoodIcon, stocked } from './fridge-food';
 import { PLATE_H, platesFor } from './plates';
+import { fitDone, roughly } from './board-fit';
 import type { Mood } from '@/lib/sun';
 import type { Condition } from '@/lib/weather';
 import { CHROME, INK, IRON, IRON_EDGE, RUST, SOVIET, STEEL, WALL, WOOD } from './basement-colors';
@@ -521,6 +522,72 @@ function Clock({ x, y }: { x: number; y: number }) {
   );
 }
 
+let ruler: CanvasRenderingContext2D | null = null;
+
+/** Ширина строки шрифтом доски — холстом: SVG спрятанной раскладки (`TALL` на компьютере) мерит ноль. */
+const chalkWidth = (text: string, size: number) => {
+  ruler ??= document.createElement('canvas').getContext('2d');
+  if (!ruler) return roughly(text, size);
+  ruler.font = `700 ${size}px ${getComputedStyle(document.body).fontFamily}`;
+  return ruler.measureText(text).width;
+};
+
+/** Кружки с буквами справа в строке доски: кто из троих в этот день качается. */
+function Crew({ crew, cy }: { crew: string[]; cy: number }) {
+  return crew.map((c, j) => {
+    const cx = 902 - (crew.length - 1 - j) * 18;
+    return (
+      <g key={j}>
+        <circle cx={cx} cy={cy} r={7.6} fill="none" className="stroke-surface/60" strokeWidth={1.3} />
+        <text x={cx} y={cy + 3.5} textAnchor="middle" className="fill-surface" opacity={0.9} style={{ font: '700 10px var(--font-sans), sans-serif' }}>
+          {c}
+        </text>
+      </g>
+    );
+  });
+}
+
+/** Левый край текста строки — колонка плана. Правый — край доски. */
+const TEXT_X = 722;
+const BOARD_RIGHT = 912;
+
+/**
+ * Сегодня сделано: галочка мелом перед днём, лучший подход дня вместо плана
+ * (подогнан по ширине, `board-fit.ts`), обводка дня и кружки троих. В две
+ * строки кружки поднимаются к первой, вторая идёт под ними до края.
+ */
+function DoneRow({ y, text, crew }: { y: number; text: string; crew: string[] }) {
+  const max = (crew.length ? 902 - (crew.length - 1) * 18 - 7.6 - 5 : BOARD_RIGHT) - TEXT_X;
+  const wide = BOARD_RIGHT - TEXT_X;
+  const [fit, setFit] = useState(() => fitDone(text, max, wide, roughly));
+  useLayoutEffect(() => {
+    let live = true;
+    const measure = () => live && setFit(fitDone(text, max, wide, chalkWidth));
+    measure();
+    // Manrope приезжает с `swap`: до него мерили запасной шрифт.
+    void document.fonts?.ready.then(measure);
+    return () => {
+      live = false;
+    };
+  }, [text, max, wide]);
+  const two = fit.lines.length > 1;
+  return (
+    <>
+      {/* Галочка — перед днём, на поле доски, обводка дня — сразу за ней: подход встаёт в ту же колонку, что план в остальных строках, и места ему больше. */}
+      <path d={`M664.5 ${y - 7}L667 ${y - 4.5}L671.5 ${y - 10.5}`} fill="none" className="stroke-halo" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <text x={TEXT_X} y={two ? y - 7.5 : y - 0.5} className="fill-halo" style={{ fontSize: fit.size }}>
+        {fit.lines.map((line, i) => (
+          <tspan key={i} x={TEXT_X} dy={i ? fit.size + 0.5 : 0}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+      <Crew crew={crew} cy={two ? y - 11 : y - 5} />
+      <ellipse cx={794} cy={y - 5.5} rx={120} ry={two ? 15.5 : 13} fill="none" className="stroke-surface/70" strokeWidth={2} transform={`rotate(-1.5 794 ${y - 5.5})`} />
+    </>
+  );
+}
+
 /** Доска с планом мелом. Справа в каждой строке — кружки с буквами: кто из троих в этот день качается. */
 function Board({ board, goal }: { board: BoardRow[]; goal: string }) {
   return (
@@ -543,30 +610,16 @@ function Board({ board, goal }: { board: BoardRow[]; goal: string }) {
               {row.day}
             </text>
             {row.done ? (
-              // Сделано: галочка мелом и лучший подход дня вместо плана.
-              <>
-                <path d={`M722 ${y - 6}L727 ${y - 1}L737 ${y - 13}`} fill="none" className="stroke-halo" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
-                <text x={742} y={y} className="fill-halo">
-                  {row.done.length > room - 2 ? `${row.done.slice(0, room - 3)}…` : row.done}
-                </text>
-              </>
+              <DoneRow y={y} text={row.done} crew={row.crew} />
             ) : (
-              <text x={722} y={y} className="fill-surface" opacity={row.today ? 1 : row.title === '—' ? 0.35 : 0.72}>
-                {row.title.length > room ? `${row.title.slice(0, room - 1)}…` : row.title}
-              </text>
+              <>
+                <text x={TEXT_X} y={y} className="fill-surface" opacity={row.today ? 1 : row.title === '—' ? 0.35 : 0.72}>
+                  {row.title.length > room ? `${row.title.slice(0, room - 1)}…` : row.title}
+                </text>
+                <Crew crew={row.crew} cy={y - 5} />
+                {row.today ? <ellipse cx={790} cy={y - 5} rx={124} ry={13} fill="none" className="stroke-surface/70" strokeWidth={2} transform={`rotate(-1.5 790 ${y - 5})`} /> : null}
+              </>
             )}
-            {row.crew.map((c, j) => {
-              const cx = 902 - (row.crew.length - 1 - j) * 18;
-              return (
-                <g key={j}>
-                  <circle cx={cx} cy={y - 5} r={7.6} fill="none" className="stroke-surface/60" strokeWidth={1.3} />
-                  <text x={cx} y={y - 1.5} textAnchor="middle" className="fill-surface" opacity={0.9} style={{ font: '700 10px var(--font-sans), sans-serif' }}>
-                    {c}
-                  </text>
-                </g>
-              );
-            })}
-            {row.today ? <ellipse cx={790} cy={y - 5} rx={124} ry={13} fill="none" className="stroke-surface/70" strokeWidth={2} transform={`rotate(-1.5 790 ${y - 5})`} /> : null}
           </g>
         );
       })}
