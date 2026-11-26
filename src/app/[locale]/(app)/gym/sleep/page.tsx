@@ -9,7 +9,7 @@ import { sharedDayIndex } from '@/lib/day';
 import { GymDoors } from '@/components/gym/GymDoors';
 import { gymContext, gymMood } from '@/lib/gym/context';
 import { hoursOf, nightFace } from '@/lib/gym/critic';
-import { gymProfile, sleepRange } from '@/lib/gym/data';
+import { fridgeOf, gymProfile, sleepRange } from '@/lib/gym/data';
 import { DEFAULTS, sleepNormFor } from '@/lib/gym/norms';
 import { resolveLocale } from '@/lib/locale';
 
@@ -95,6 +95,7 @@ export default async function SleepPage({
         </Link>
       ) : null}
       <GymDoors
+        food={member ? await fridgeOf(member.id, today) : []}
         current="sleep"
         query={whoQuery}
         mood={gymMood(query.mood, Date.now())}

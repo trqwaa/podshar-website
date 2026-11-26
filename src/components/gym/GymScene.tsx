@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import type { Showcase } from '@/lib/gym/exercises';
 import type { FridgeGroup } from '@/lib/gym/foods';
+import { FOOD_BOTTOM, FoodIcon, stocked } from './fridge-food';
 import type { Mood } from '@/lib/sun';
 import type { Condition } from '@/lib/weather';
 import { CHROME, INK, IRON, IRON_EDGE, RUST, SOVIET, STEEL, WALL, WOOD } from './basement-colors';
@@ -410,134 +411,6 @@ function Portrait({ who, x, y, s, title, name, onPick }: { who: Legend; x: numbe
   );
 }
 
-/** Где у иконки еды низ: еда стоит на табурете, а не висит над ним. */
-const FOOD_BOTTOM: Record<FridgeGroup, number> = {
-  burger: 9,
-  fries: 8,
-  soda: 8,
-  pizza: 6,
-  doner: 8,
-  chicken: 6.6,
-  rice: 9,
-  shaker: 8,
-  eggs: 6.6,
-  veg: 7,
-  fruit: 6.4,
-  sweets: 6,
-  dairy: 8,
-  fish: 6
-};
-
-/** То, что съедено сегодня, — у холодильника и на его полках. */
-function FoodIcon({ kind, x, y }: { kind: FridgeGroup; x: number; y: number }) {
-  const g = (children: React.ReactNode) => <g transform={`translate(${x} ${y})`}>{children}</g>;
-  const bun = 'color-mix(in oklab, rgb(var(--amber)) 45%, rgb(var(--surface)))';
-  switch (kind) {
-    case 'burger':
-      return g(
-        <>
-          <path d="M-11-4C-11-14 11-14 11-4Z" style={{ fill: bun }} className="stroke-ink/50" strokeWidth={1} />
-          <rect x={-12} y={-4} width={24} height={3} className="fill-win/70" />
-          <rect x={-11.5} y={-1} width={23} height={4.4} rx={2} style={{ fill: RUST }} />
-          <rect x={-12} y={3.4} width={24} height={2} className="fill-halo" />
-          <path d="M-11 5.4H11C11 10 -11 10 -11 5.4Z" style={{ fill: bun }} className="stroke-ink/50" strokeWidth={1} />
-        </>
-      );
-    case 'fries':
-      return g(
-        <>
-          {[-6, -3, 0, 3, 6].map((dx) => (
-            <rect key={dx} x={dx - 1.2} y={-16 + Math.abs(dx) * 0.6} width={2.4} height={12} className="fill-halo stroke-amber/60" strokeWidth={0.5} />
-          ))}
-          <path d="M-9-6H9L7 8H-7Z" className="fill-loss" />
-        </>
-      );
-    case 'soda':
-      return g(
-        <>
-          <rect x={-5.5} y={-14} width={11} height={22} rx={2.4} className="fill-loss stroke-ink/50" strokeWidth={1} />
-          <rect x={-5.5} y={-6} width={11} height={5} className="fill-surface/70" />
-        </>
-      );
-    case 'pizza':
-      return g(
-        <>
-          <path d="M-12 6L12 6L0-12Z" style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 60%, rgb(var(--surface)))' }} className="stroke-ink/50" strokeWidth={1} />
-          <circle cx={-3} cy={1} r={1.8} className="fill-loss/80" />
-          <circle cx={3} cy={2.4} r={1.8} className="fill-loss/80" />
-          <circle cx={0} cy={-4} r={1.6} className="fill-loss/80" />
-        </>
-      );
-    case 'doner':
-      return g(
-        <>
-          <path d="M-7-12C-3-14 3-14 7-12L5 8H-5Z" style={{ fill: bun }} className="stroke-ink/50" strokeWidth={1} />
-          <path d="M-5-10H5V-2H-5Z" style={{ fill: RUST }} />
-          <path d="M-5-4H5" className="stroke-win" strokeWidth={2} />
-        </>
-      );
-    case 'chicken':
-      return g(
-        <>
-          <path d="M-10 0C-10-8 0-11 6-7C11-4 11 4 5 6C-1 8-10 6-10 0Z" style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 35%, rgb(var(--surface)))' }} className="stroke-ink/50" strokeWidth={1} />
-          <path d="M-4-4Q0-6 4-3" fill="none" className="stroke-amber/50" strokeWidth={1} />
-        </>
-      );
-    case 'rice':
-      return g(
-        <>
-          <path d="M-12-2H12C12 6 6 9 0 9C-6 9-12 6-12-2Z" className="fill-sunk stroke-ink/50" strokeWidth={1} />
-          <path d="M-10-2C-8-9 8-9 10-2Z" className="fill-surface stroke-ink/30" strokeWidth={0.8} />
-        </>
-      );
-    case 'shaker':
-      return g(
-        <>
-          <rect x={-6} y={-12} width={12} height={20} rx={2} className="fill-note-mint stroke-ink/50" strokeWidth={1} />
-          <rect x={-6.5} y={-16} width={13} height={5} rx={1.5} className="fill-ink" />
-        </>
-      );
-    case 'eggs':
-      return g(
-        <>
-          <ellipse cx={-5} cy={0} rx={4.4} ry={5.6} className="fill-surface stroke-ink/40" strokeWidth={1} />
-          <ellipse cx={4} cy={1} rx={4.4} ry={5.6} className="fill-surface stroke-ink/40" strokeWidth={1} />
-        </>
-      );
-    case 'veg':
-      return g(
-        <>
-          <circle cx={-4} cy={-4} r={5} className="fill-win" />
-          <circle cx={3} cy={-6} r={4.4} className="fill-win/80" />
-          <rect x={-1.5} y={-2} width={3} height={9} className="fill-win/60" />
-        </>
-      );
-    case 'fruit':
-      return g(
-        <>
-          <path d="M-10 2C-6 8 6 8 10-4C6 2-4 4-10 2Z" className="fill-halo stroke-amber/70" strokeWidth={1} />
-          <circle cx={4} cy={-6} r={4.6} className="fill-loss/80" />
-        </>
-      );
-    case 'sweets':
-      return g(
-        <>
-          <path d="M-8-4H8V6H-8Z" style={{ fill: RUST }} />
-          <path d="M-8-4L-11-7M-8 6L-11 9M8-4L11-7M8 6L11 9" className="stroke-ink/50" strokeWidth={1.2} />
-        </>
-      );
-    case 'dairy':
-      return g(
-        <>
-          <path d="M-6-8L-3-14H3L6-8V8H-6Z" className="fill-surface stroke-ink/50" strokeWidth={1} />
-          <rect x={-6} y={-4} width={12} height={5} className="fill-accent/60" />
-        </>
-      );
-    case 'fish':
-      return g(<path d="M-12 0C-6-8 6-8 10 0C6 8-6 8-12 0ZM10 0L15-5V5Z" className="fill-water stroke-ink/50" strokeWidth={1} />);
-  }
-}
-
 
 /**
  * Фраза мопса печатается по буквам, и курсор идёт за последней буквой, а не
@@ -751,7 +624,8 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
   const fall = dark ? 'rgb(var(--surface) / 0.55)' : 'rgb(var(--ink) / 0.35)';
   const tilt = (-look.wind * 22).toFixed(1);
   const onStool = s.food.slice(0, 2);
-  const onShelves = s.food.slice(0, 6);
+  // Полки полные: сначала съеденное сегодня, остальное — постоянный запас.
+  const onShelves = stocked(s.food, 12);
   const shownAt = s.legends.findIndex((l) => l.id === s.legend);
   const shown = shownAt >= 0 ? s.legends[shownAt] : null;
   // Пол в перспективе: швы сходятся к точке за мопсом.
@@ -1267,7 +1141,7 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
           </g>
         )}
 
-        {/* Холодильник — питание. Внутри — то, что сегодня съедено. */}
+        {/* Холодильник — питание. Внутри — съеденное сегодня и запас: напитки, молочка, хлеб. */}
         {at(
           'fridge',
           <g>
@@ -1278,7 +1152,7 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
               <line key={y} x1={802} y1={y} x2={922} y2={y} className="stroke-ink/25" strokeWidth={2} />
             ))}
             {onShelves.map((kind, i) => (
-              <FoodIcon key={`${kind}-${i}`} kind={kind} x={822 + (i % 3) * 40} y={(i < 3 ? 384 : 410) - FOOD_BOTTOM[kind]} />
+              <FoodIcon key={`${kind}-${i}`} kind={kind} x={813 + (i % 4) * 33} y={[384, 410, 436][Math.floor(i / 4)] - FOOD_BOTTOM[kind]} />
             ))}
             <rect x={794} y={302} width={136} height={50} rx={14} fill={`url(#${id}-fridge)`} />
             <line x1={794} y1={354} x2={930} y2={354} className="stroke-ink/30" strokeWidth={3} />

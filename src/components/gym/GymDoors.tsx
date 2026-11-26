@@ -1,5 +1,7 @@
 import { Link } from '@/i18n/routing';
 import type { Mood } from '@/lib/sun';
+import type { FridgeGroup } from '@/lib/gym/foods';
+import { FOOD_BOTTOM, FoodIcon } from './fridge-food';
 import { CHROME, IRON, IRON_EDGE, RUST, STEEL, WOOD, floorOf, wallOf } from './basement-colors';
 
 export type Room = 'training' | 'food' | 'sleep';
@@ -198,12 +200,12 @@ function Rack() {
 }
 
 /**
- * Холодильник — в питание. Откроешь — внутри еда. Рядом стол с микроволновкой
+ * Холодильник — в питание. Откроешь — внутри то, что человек записал сегодня. Рядом стол с микроволновкой
  * и шейкером, полка с протеином, мёдом и бананами, под ней — коробки от пиццы,
  * на холодильнике — хлопья. Дальше по стене — кухонный шкафчик с чайником,
  * мешок риса, кулер, весы и мусорка.
  */
-function Fridge() {
+function Fridge({ food }: { food: FridgeGroup[] }) {
   return (
     <>
       {/* Мешок риса — дальше всех. */}
@@ -274,14 +276,13 @@ function Fridge() {
       {[64, 80].map((y) => (
         <line key={y} x1={88} y1={y} x2={152} y2={y} className="stroke-ink/25" strokeWidth={1.5} />
       ))}
-      {/* Полки: банка, яйца, курица. */}
-      <rect x={95} y={52} width={7} height={12} rx={1.5} className="fill-loss" />
-      <ellipse cx={113} cy={60} rx={3.2} ry={4} className="fill-surface stroke-ink/40" strokeWidth={0.8} />
-      <ellipse cx={120} cy={60} rx={3.2} ry={4} className="fill-surface stroke-ink/40" strokeWidth={0.8} />
-      <path d="M131 64C130 58 137 55 142 58C146 61 145 64 141 64Z" style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 35%, rgb(var(--surface)))' }} className="stroke-ink/40" strokeWidth={0.8} />
-      <circle cx={100} cy={75} r={4.5} className="fill-win" />
-      <path d="M118 80C120 73 132 73 134 80Z" style={{ fill: 'color-mix(in oklab, rgb(var(--amber)) 45%, rgb(var(--surface)))' }} className="stroke-ink/40" strokeWidth={0.8} />
-      <rect x={140} y={70} width={7} height={10} rx={1.5} className="fill-note-mint stroke-ink/40" strokeWidth={0.8} />
+      {/* Полки: то, что человек записал сегодня, в том же виде, что в подвале.
+          Не записал — полки пустые: холодильник честный. */}
+      {food.slice(0, 9).map((kind, i) => (
+        <g key={kind} transform={`translate(${98 + (i % 3) * 22} ${[64, 80, 96][Math.floor(i / 3)]}) scale(0.5)`}>
+          <FoodIcon kind={kind} x={0} y={-FOOD_BOTTOM[kind]} />
+        </g>
+      ))}
       {/* Верхняя дверца и ручки. */}
       <rect x={84} y={20} width={72} height={26} rx={8} style={{ fill: APPLIANCE }} />
       <line x1={84} y1={47} x2={156} y2={47} className="stroke-ink/30" strokeWidth={2} />
@@ -418,12 +419,15 @@ export function GymDoors({
   current,
   query,
   mood,
+  food = [],
   words
 }: {
   current: Room;
   /** Чей дневник открыт: дверь ведёт в тот же дневник. */
   query: { who?: string };
   mood: Mood;
+  /** Что записано сегодня в питании того, чей дневник открыт, — внутри холодильника. */
+  food?: FridgeGroup[];
   words: { title: string; rooms: Record<Room, { label: string; hint: string }> };
 }) {
   return (
@@ -436,7 +440,7 @@ export function GymDoors({
             <span className="relative block">
               <svg viewBox="0 0 240 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true" className="block aspect-[2/1] w-full sm:aspect-auto sm:h-36 lg:h-44">
                 <Wall mood={mood} room={room} />
-                {room === 'training' ? <Rack /> : room === 'food' ? <Fridge /> : <Mattress mood={mood} />}
+                {room === 'training' ? <Rack /> : room === 'food' ? <Fridge food={food} /> : <Mattress mood={mood} />}
               </svg>
               {/* Старое дерево рамы — дверь в подвал, а не карточка. По краю
                   двери, а не кадра: кадр на широком экране уже двери. */}

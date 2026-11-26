@@ -7,7 +7,7 @@ import { zurichMidnight } from '@/lib/calendar/events';
 import { dayKey, shiftDay } from '@/lib/calendar/scales';
 import { recentHiddenKey } from './diary';
 import { kindOf, oneRepMax, trainsOn, type Kind } from './exercises';
-import { recentKey } from './foods';
+import { fridgeGroupOf, recentKey, type FridgeGroup } from './foods';
 import {
   DEFAULTS,
   ageFrom,
@@ -459,6 +459,12 @@ const FOOD_FIELDS = {
   junk: true,
   estimated: true
 } as const;
+
+/** Что съедено за день — группами для холодильника, без повторов. */
+export async function fridgeOf(userId: string, day: string): Promise<FridgeGroup[]> {
+  const eaten = await foodDay(userId, day);
+  return [...new Set(eaten.map((f) => fridgeGroupOf(f.food, f.name)).filter((g): g is FridgeGroup => g !== null))];
+}
 
 export async function foodDay(userId: string, day: string): Promise<FoodView[]> {
   if (!authConfigured()) return [];

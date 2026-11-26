@@ -12,7 +12,7 @@ import { BoardIcon, DumbbellIcon, HistoryIcon, StopwatchIcon, TargetIcon } from 
 import { dayKey } from '@/lib/calendar/scales';
 import { GymDoors } from '@/components/gym/GymDoors';
 import { gymContext, gymMood, weekdayNames } from '@/lib/gym/context';
-import { activeWorkout, bestLifts, goalsOf, gymProfile, gymWeek, measuresOf, planOf, previousSets, recentWorkouts, recordsOf, weekdayOf, type RecordSet } from '@/lib/gym/data';
+import { activeWorkout, bestLifts, fridgeOf, goalsOf, gymProfile, gymWeek, measuresOf, planOf, previousSets, recentWorkouts, recordsOf, weekdayOf, type RecordSet } from '@/lib/gym/data';
 import { pickLine } from '@/lib/gym/critic';
 import { exerciseOf } from '@/lib/gym/exercises';
 import { REST_SECONDS } from '@/lib/gym/norms';
@@ -215,6 +215,7 @@ export default async function TrainingPage({
         {body}
       </section>
       <GymDoors
+        food={member ? await fridgeOf(member.id, today) : []}
         current="training"
         query={whoQuery}
         mood={gymMood(query.mood, Date.now())}

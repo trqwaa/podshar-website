@@ -231,12 +231,16 @@ export function macrosFor(item: Food, grams: number) {
  * Что нарисовать у холодильника: еда группами, которые мопс узнаёт на глаз.
  * Человек ел в основном это — значит, это и стоит у холодильника.
  */
-export type FridgeGroup = 'burger' | 'fries' | 'soda' | 'pizza' | 'doner' | 'chicken' | 'rice' | 'shaker' | 'eggs' | 'veg' | 'fruit' | 'sweets' | 'dairy' | 'fish';
+export type FridgeGroup =
+  | 'burger' | 'fries' | 'soda' | 'pizza' | 'doner' | 'chicken' | 'rice' | 'shaker' | 'eggs' | 'veg' | 'fruit'
+  | 'sweets' | 'dairy' | 'fish' | 'bread' | 'nuts' | 'water' | 'juice' | 'coffee' | 'beer' | 'energy';
 
 const GROUP_OF: Record<string, FridgeGroup> = {
   'big-mac': 'burger', cheeseburger: 'burger', whopper: 'burger', 'hot-dog': 'burger', 'fried-chicken': 'burger', nuggets: 'burger',
   fries: 'fries', chips: 'fries',
-  cola: 'soda', 'energy-drink': 'soda', beer: 'soda',
+  cola: 'soda', 'energy-drink': 'energy', beer: 'beer',
+  bread: 'bread', 'wholegrain-bread': 'bread', roesti: 'bread',
+  nuts: 'nuts', 'peanut-butter': 'nuts',
   pizza: 'pizza',
   doner: 'doner', shawarma: 'doner',
   'chicken-breast': 'chicken', 'beef-steak': 'chicken', 'ground-beef': 'chicken', pork: 'chicken', cervelat: 'chicken', sausage: 'chicken',
@@ -257,7 +261,14 @@ export function fridgeGroupOf(food: string | null, name: string): FridgeGroup | 
   if (/бургер|burger|мак|whopper|воппер/.test(n)) return 'burger';
   if (/пицц|піц|pizza/.test(n)) return 'pizza';
   if (/шаурм|шаверм|д[её]нер|doner|döner|kebab|кебаб/.test(n)) return 'doner';
-  if (/ кола|cola|пепси|pepsi|энергетик|енергетик|energy|пиво|beer|bier/.test(n)) return 'soda';
+  if (/пиво|beer|bier/.test(n)) return 'beer';
+  if (/энергетик|енергетик|energy|red bull|редбул|monster|монстр/.test(n)) return 'energy';
+  if (/ кола|cola|пепси|pepsi|фанта|fanta|спрайт|sprite|лимонад|limonade|lemonade/.test(n)) return 'soda';
+  if (/ сок|сік|juice|saft|смузи|smoothie|морс/.test(n)) return 'juice';
+  if (/кофе|кава|coffee|kaffee|латте|latte|капучино|cappuccino|эспрессо|espresso| чай| tea | tee /.test(n)) return 'coffee';
+  if (/ вода| water|wasser|минералк|мінералк/.test(n)) return 'water';
+  if (/хлеб|хліб|bread|brot|тост|toast|батон|багет|baguette/.test(n)) return 'bread';
+  if (/орех|горіх|арахис|арахіс|nuts|nüsse|mandel|миндал/.test(n)) return 'nuts';
   if (/фри |fries|pommes|чипс|chips/.test(n)) return 'fries';
   if (/протеин|протеїн|whey|шейк|shake/.test(n)) return 'shaker';
   if (/кур|chicken|poulet|грудк/.test(n)) return 'chicken';
