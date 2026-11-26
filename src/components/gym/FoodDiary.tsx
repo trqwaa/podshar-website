@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, useTransition, type ComponentType } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition, type ComponentType } from 'react';
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -12,7 +12,7 @@ import type { MealItem } from '@/lib/gym/food-estimate';
 import { foodOf, macrosFor, recentKey, searchFoods, type Food } from '@/lib/gym/foods';
 import type { Targets } from '@/lib/gym/norms';
 import { FoodPhoto } from './FoodPhoto';
-import { AppleIcon, CheckIcon, GripIcon, MoonIcon, PencilIcon, SunIcon, SunriseIcon, TrashIcon } from './icons';
+import { AppleIcon, CheckIcon, MoonIcon, PencilIcon, SunIcon, SunriseIcon, TrashIcon } from './icons';
 import { MEALS, MealSwitch, type Meal } from './MealSwitch';
 import { BUTTON, CHIP, CHIP_OFF, ErrorLine, GHOST, INPUT, parseNumber, useGymAction } from './ui';
 
@@ -442,21 +442,32 @@ const MEAL_ICON: Record<Meal, ComponentType<{ className?: string }>> = { breakfa
 
 /** Ближе этого к краю экрана перетаскивание прокручивает страницу. */
 const EDGE = 72;
+/** Палец столько держит строку — и она поднимается. Раньше сдвинулся — это прокрутка. */
+const HOLD_MS = 280;
+/** Мышь сдвинулась на столько — это уже перенос, а не клик. */
+const MOUSE_SLOP = 4;
+const TOUCH_SLOP = 8;
+
+type Grab = { id: number; touch: boolean; px: number; py: number; sy: number; cx: number; cy: number; frame: number; timer: number; live: boolean };
 
 /**
- * Строка дневника. Своё можно перетащить в другой приём пищи за ручку слева —
- * пальцем и мышью одинаково (pointer events, не HTML5 drag: тот на айфоне
- * через раз). Тянется вся строка, но ручка — единственное место, где
- * нажатие начинает перенос, а не прокрутку: у неё `touch-action: none`.
- * Позиция — motion values, React за жестом не ре-рендерится; приём под
- * пальцем ищется по рамкам разделов (`targetAt`). У края экрана страница
- * сама едет, чтобы дотащить завтрак до перекуса на телефоне. С клавиатуры —
- * стрелки вверх и вниз на ручке.
+ * Строка дневника. Своё перетаскивается в другой приём пищи за всю плашку
+ * (просьба владельца, 26 ноября 2026: ручка сбоку была мелкой). Мышью перенос
+ * начинается, когда курсор сдвинулся на пару пикселей, — клик остаётся
+ * кликом. Пальцем — после короткого удержания: свайп без паузы — это
+ * прокрутка страницы, а не перенос. Поднятая строка запрещает прокрутку
+ * своим `touchmove` (не пассивным), иначе браузер забрал бы жест.
+ *
+ * Pointer events, а не HTML5 drag: тот на айфоне через раз. Позиция — motion
+ * values, React за жестом не ре-рендерится; приём под пальцем ищется по
+ * рамкам разделов (`targetAt`). У края экрана страница едет сама. С
+ * клавиатуры — стрелки вверх и вниз на строке.
  */
 function FoodRow({
   entry: e,
   meal,
   editable,
+  soft,
   targetAt,
   onHover,
   onMove,
@@ -465,6 +476,8 @@ function FoodRow({
   entry: FoodView;
   meal: Meal;
   editable: boolean;
+  /** Тащат другую строку — эта чуть размыта, чтобы взгляд держался на поднятой. */
+  soft: boolean;
   targetAt: (clientY: number) => Meal | null;
   /** Куда сейчас тащат: `null` — отпустили. */
   onHover: (drag: { from: Meal; over: Meal | null } | null) => void;
@@ -477,14 +490,42 @@ function FoodRow({
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const x = useMotionValue(0);
   const y = useMotionValue(0);
+  const scale = useMotionValue(1);
   const [held, setHeld] = useState(false);
-  const grab = useRef<{ px: number; py: number; sy: number; cx: number; cy: number; frame: number } | null>(null);
+  const self = useRef<HTMLLIElement | null>(null);
+  const grab = useRef<Grab | null>(null);
   const item = e.food ? foodOf(e.food) : undefined;
   const name = item ? item.name[locale] : e.name;
+  const spring = still ? { duration: 0 } : { type: 'spring' as const, stiffness: 600, damping: 40 };
+
+  // Поднятая строка держит палец: без этого браузер на первом же сдвиге
+  // начал бы прокрутку и прислал pointercancel. React вешает touchmove
+  // пассивным, поэтому — руками.
+  useEffect(() => {
+    const el = self.current;
+    if (!el || !editable) return;
+    const hold = (ev: Event) => {
+      if (grab.current?.live) ev.preventDefault();
+    };
+    const menu = (ev: Event) => {
+      if (grab.current) ev.preventDefault();
+    };
+    el.addEventListener('touchmove', hold, { passive: false });
+    el.addEventListener('contextmenu', menu);
+    return () => {
+      el.removeEventListener('touchmove', hold);
+      el.removeEventListener('contextmenu', menu);
+      const g = grab.current;
+      if (g) {
+        cancelAnimationFrame(g.frame);
+        clearTimeout(g.timer);
+      }
+    };
+  }, [editable]);
 
   const follow = () => {
     const g = grab.current;
-    if (!g) return;
+    if (!g?.live) return;
     x.set(g.cx - g.px);
     y.set(g.cy - g.py + window.scrollY - g.sy);
     onHover({ from: meal, over: targetAt(g.cy) });
@@ -492,7 +533,7 @@ function FoodRow({
   // Пока палец у края — страница едет, строка остаётся под пальцем.
   const tick = () => {
     const g = grab.current;
-    if (!g) return;
+    if (!g?.live) return;
     const speed = g.cy < EDGE ? -(EDGE - g.cy) / 4 : g.cy > window.innerHeight - EDGE ? (g.cy - window.innerHeight + EDGE) / 4 : 0;
     if (speed) {
       window.scrollBy(0, speed);
@@ -500,11 +541,32 @@ function FoodRow({
     }
     g.frame = requestAnimationFrame(tick);
   };
+  const lift = () => {
+    const g = grab.current;
+    const el = self.current;
+    if (!g || !el || g.live) return;
+    g.live = true;
+    try {
+      el.setPointerCapture(g.id);
+    } catch {
+      // Палец уже ушёл — поднимать нечего.
+      grab.current = null;
+      return;
+    }
+    g.frame = requestAnimationFrame(tick);
+    if (g.touch) navigator.vibrate?.(8);
+    void animate(scale, 1.03, spring);
+    setHeld(true);
+    onHover({ from: meal, over: meal });
+    follow();
+  };
   const release = (drop: boolean) => {
     const g = grab.current;
     if (!g) return;
-    cancelAnimationFrame(g.frame);
     grab.current = null;
+    clearTimeout(g.timer);
+    cancelAnimationFrame(g.frame);
+    if (!g.live) return;
     setHeld(false);
     onHover(null);
     const to = drop ? targetAt(g.cy) : null;
@@ -512,13 +574,14 @@ function FoodRow({
       onMove(to);
       return;
     }
-    const back = still ? { duration: 0 } : { type: 'spring' as const, stiffness: 600, damping: 40 };
-    void animate(x, 0, back);
-    void animate(y, 0, back);
+    void animate(x, 0, spring);
+    void animate(y, 0, spring);
+    void animate(scale, 1, spring);
   };
 
   return (
     <motion.li
+      ref={self}
       layout={!still && !held}
       initial={still ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -528,49 +591,46 @@ function FoodRow({
           moved.has(e.id) ? { opacity: 0, transition: { duration: still ? 0 : 0.12 } } : still ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: -12 }
       }}
       exit="gone"
-      style={{ x, y }}
-      className={`relative flex items-center justify-between gap-2 rounded-[10px] py-1.5 pr-2 ${editable ? 'pl-0' : 'pl-2'} ${
-        held ? 'z-20 bg-surface ring-2 ring-ink' : e.junk ? 'bg-loss/5' : ''
-      }`}
+      style={{ x, y, scale }}
+      tabIndex={editable ? 0 : undefined}
+      aria-label={editable ? t('food.move', { name }) : undefined}
+      title={editable ? t('food.moveHint') : undefined}
+      onPointerDown={
+        editable
+          ? (ev) => {
+              if (ev.button !== 0 || (ev.target as Element).closest('button')) return;
+              const touch = ev.pointerType === 'touch';
+              grab.current = { id: ev.pointerId, touch, px: ev.clientX, py: ev.clientY, sy: window.scrollY, cx: ev.clientX, cy: ev.clientY, frame: 0, timer: 0, live: false };
+              if (touch) grab.current.timer = window.setTimeout(lift, HOLD_MS);
+              else ev.preventDefault();
+            }
+          : undefined
+      }
+      onPointerMove={(ev) => {
+        const g = grab.current;
+        if (!g || ev.pointerId !== g.id) return;
+        g.cx = ev.clientX;
+        g.cy = ev.clientY;
+        if (g.live) return follow();
+        const far = Math.hypot(g.cx - g.px, g.cy - g.py);
+        if (!g.touch && far > MOUSE_SLOP) lift();
+        else if (g.touch && far > TOUCH_SLOP) release(false);
+      }}
+      onPointerUp={() => release(true)}
+      onPointerCancel={() => release(false)}
+      onLostPointerCapture={() => release(true)}
+      onKeyDown={(ev) => {
+        if (ev.target !== ev.currentTarget) return;
+        const step = ev.key === 'ArrowUp' ? -1 : ev.key === 'ArrowDown' ? 1 : 0;
+        const to = MEALS[MEALS.indexOf(meal) + step];
+        if (!step || !to) return;
+        ev.preventDefault();
+        onMove(to);
+      }}
+      className={`relative flex items-center justify-between gap-3 rounded-[10px] px-2 py-1.5 transition-[filter,background-color] duration-200 motion-reduce:transition-none ${
+        editable ? `select-none [-webkit-touch-callout:none] ${held ? 'cursor-grabbing' : 'cursor-grab hover:bg-sunk'}` : ''
+      } ${held ? 'z-20 bg-surface ring-2 ring-ink' : e.junk ? 'bg-loss/5' : ''} ${soft && !held ? 'blur-[1.5px]' : ''}`}
     >
-      {editable ? (
-        <button
-          type="button"
-          aria-label={t('food.move', { name })}
-          title={t('food.moveHint')}
-          onPointerDown={(ev) => {
-            if (ev.button !== 0) return;
-            ev.preventDefault();
-            ev.currentTarget.setPointerCapture(ev.pointerId);
-            grab.current = { px: ev.clientX, py: ev.clientY, sy: window.scrollY, cx: ev.clientX, cy: ev.clientY, frame: 0 };
-            grab.current.frame = requestAnimationFrame(tick);
-            setHeld(true);
-            onHover({ from: meal, over: meal });
-          }}
-          onPointerMove={(ev) => {
-            const g = grab.current;
-            if (!g) return;
-            g.cx = ev.clientX;
-            g.cy = ev.clientY;
-            follow();
-          }}
-          onPointerUp={() => release(true)}
-          onPointerCancel={() => release(false)}
-          onLostPointerCapture={() => release(true)}
-          onKeyDown={(ev) => {
-            const step = ev.key === 'ArrowUp' ? -1 : ev.key === 'ArrowDown' ? 1 : 0;
-            const to = MEALS[MEALS.indexOf(meal) + step];
-            if (!step || !to) return;
-            ev.preventDefault();
-            onMove(to);
-          }}
-          className={`grid h-9 w-7 shrink-0 touch-none select-none place-items-center rounded-[8px] text-ink-faint transition-colors hover:bg-sunk hover:text-ink ${
-            held ? 'cursor-grabbing text-ink' : 'cursor-grab'
-          }`}
-        >
-          <GripIcon />
-        </button>
-      ) : null}
       <div className="min-w-0 flex-1">
         <p className="truncate text-ink">
           {name}
@@ -680,18 +740,25 @@ export function FoodDiary({
   };
   const left = targets.kcal - sum.kcal;
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+  // Пока строку тащат, всё вокруг чуть размыто: резкими остаются поднятая
+  // строка и заголовки приёмов — то, куда бросать.
+  const soft = `transition-[filter] duration-200 motion-reduce:transition-none ${drag ? 'blur-[1.5px]' : ''}`;
 
   return (
     <div className="flex flex-col gap-5">
-      {editable ? <QuickAdd day={day} initialMeal={initialMeal} recent={recent} /> : null}
+      {editable ? (
+        <div className={soft}>
+          <QuickAdd day={day} initialMeal={initialMeal} recent={recent} />
+        </div>
+      ) : null}
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+      <div className={`grid grid-cols-2 gap-x-4 gap-y-3 ${soft}`}>
         <Bar label={t('food.kcal')} value={sum.kcal} target={targets.kcal} unit="" />
         <Bar label={t('food.protein')} value={sum.protein} target={targets.protein} unit={t('food.grams')} />
         <Bar label={t('food.fat')} value={sum.fat} target={targets.fat} unit={t('food.grams')} />
         <Bar label={t('food.carbs')} value={sum.carbs} target={targets.carbs} unit={t('food.grams')} />
       </div>
-      <p className="-mt-2 text-sm font-medium text-ink">{left >= 0 ? t('food.left', { kcal: num.format(left) }) : t('food.over', { kcal: num.format(-left) })}</p>
+      <p className={`-mt-2 text-sm font-medium text-ink ${soft}`}>{left >= 0 ? t('food.left', { kcal: num.format(left) }) : t('food.over', { kcal: num.format(-left) })}</p>
 
       {MEALS.map((meal) => {
         const list = shown.filter((e) => e.meal === meal);
@@ -714,7 +781,7 @@ export function FoodDiary({
                 </span>
                 {t(`food.meals.${meal}`)}
               </h3>
-              <span className="text-sm tabular-nums text-ink-muted">
+              <span className={`text-sm tabular-nums text-ink-muted ${soft}`}>
                 {num.format(kcal)} {t('food.kcal')}
               </span>
             </header>
@@ -727,6 +794,7 @@ export function FoodDiary({
                     entry={e}
                     meal={meal}
                     editable={editable}
+                    soft={drag !== null}
                     targetAt={targetAt}
                     onHover={setDrag}
                     onMove={(to) => move(e.id, to)}
@@ -742,7 +810,7 @@ export function FoodDiary({
         );
       })}
 
-      <details className="rounded-[12px] bg-sunk px-3 py-2">
+      <details className={`rounded-[12px] bg-sunk px-3 py-2 ${soft}`}>
         <summary className="ps-label cursor-pointer">{t('food.details')}</summary>
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
           <Bar label={t('food.fiber')} value={sum.fiber} target={extras.fiber} unit={t('food.grams')} />

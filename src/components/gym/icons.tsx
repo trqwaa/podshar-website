@@ -83,9 +83,3 @@ export const MoonIcon = ({ className = 'h-4 w-4' }: { className?: string }) => <
 export const AppleIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
   <Glyph className={className} d="M8 5.2C6.6 4 3 4.2 3 8c0 3.3 2.3 6 3.6 6 .6 0 .9-.3 1.4-.3s.8.3 1.4.3C10.7 14 13 11.3 13 8c0-3.8-3.6-4-5-2.8ZM8 5.2C8 3.6 8.6 2.4 10 1.8" />
 );
-/** Ручка перетаскивания: шесть точек, как у любой строки, которую тянут. */
-export const GripIcon = ({ className = 'h-4 w-4' }: { className?: string }) => (
-  <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
-    {[5.5, 10.5].map((x) => [3.5, 8, 12.5].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.25" />))}
-  </svg>
-);
