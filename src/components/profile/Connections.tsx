@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
-import { createSleepToken, dropPush, revokeSleepToken, savePush } from '@/lib/connections';
+import { createSleepToken, createTelegramLink, dropPush, revokeSleepToken, savePush, unlinkTelegram } from '@/lib/connections';
 import { Flow, Icon, Steps, type Glyph } from './HowTo';
 
 /**
@@ -39,7 +39,18 @@ function keyBytes(base64: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-export function Connections({ sleepSince, pushKey, sleepUrl }: { sleepSince: number | null; pushKey: string | null; sleepUrl: string }) {
+export function Connections({
+  sleepSince,
+  pushKey,
+  sleepUrl,
+  telegram
+}: {
+  sleepSince: number | null;
+  pushKey: string | null;
+  sleepUrl: string;
+  /** Бот задан на сервере — есть карточка; `linked` — ник в телеге или пустая строка, если без ника. */
+  telegram: { bot: string; linked: string | null } | null;
+}) {
   const t = useTranslations('connections');
   const locale = useLocale();
   const [busy, start] = useTransition();
@@ -48,6 +59,9 @@ export function Connections({ sleepSince, pushKey, sleepUrl }: { sleepSince: num
   const [copied, setCopied] = useState(false);
   const [push, setPush] = useState<PushState>('checking');
   const [from, setFrom] = useState<'apple' | 'google'>('apple');
+  const [tgLinked, setTgLinked] = useState(telegram?.linked ?? null);
+  const [tgUrl, setTgUrl] = useState<string | null>(null);
+  const [tgFailed, setTgFailed] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -216,6 +230,65 @@ export function Connections({ sleepSince, pushKey, sleepUrl }: { sleepSince: num
           <p className="text-sm font-medium text-ink">{t(push === 'notReady' ? 'pushNotReady' : push === 'denied' ? 'pushDenied' : 'pushUnsupported')}</p>
         )}
       </div>
+      {telegram ? (
+        <div className={CARD}>
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="font-semibold text-ink">{t('tgTitle')}</h3>
+            <span className={`text-xs font-semibold ${tgLinked !== null ? 'text-win' : 'text-ink-muted'}`}>
+              {tgLinked !== null ? (tgLinked ? t('tgOnAs', { name: `@${tgLinked}` }) : t('tgOn')) : t('tgOff')}
+            </span>
+          </div>
+          <p className="text-sm text-ink-muted">{t('tgWhat')}</p>
+          {tgUrl && tgLinked === null ? (
+            <div className="flex flex-col gap-2 rounded-[10px] bg-canvas p-3">
+              <p className="text-sm text-ink">{t('tgNext')}</p>
+              <a href={tgUrl} target="_blank" rel="noopener noreferrer" className={`${BTN} self-start`}>
+                {t('tgOpen')}
+              </a>
+            </div>
+          ) : null}
+          {tgFailed ? <p className="text-sm text-loss">{t('tgFailed')}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            {tgLinked === null ? (
+              <button
+                type="button"
+                disabled={busy}
+                className={tgUrl ? SOFT : BTN}
+                onClick={() =>
+                  start(async () => {
+                    const result = await createTelegramLink().catch(() => ({ url: undefined }));
+                    setTgFailed(!result.url);
+                    setTgUrl(result.url ?? null);
+                  })
+                }
+              >
+                {tgUrl ? t('tgAgain') : t('tgLink')}
+              </button>
+            ) : (
+              <>
+                <a href={`https://t.me/${telegram.bot}`} target="_blank" rel="noopener noreferrer" className={BTN}>
+                  {t('tgChat')}
+                </a>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={SOFT}
+                  onClick={() =>
+                    start(async () => {
+                      if ((await unlinkTelegram()).ok) {
+                        setTgLinked(null);
+                        setTgUrl(null);
+                      }
+                    })
+                  }
+                >
+                  {t('tgUnlink')}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

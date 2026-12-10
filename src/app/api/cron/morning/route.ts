@@ -6,6 +6,8 @@ import { prisma } from '@/lib/db';
 import { dayKey } from '@/lib/calendar/scales';
 import { planOf, weekdayOf } from '@/lib/gym/data';
 import { trainsOn } from '@/lib/gym/exercises';
+import { KNOWN_SLANG } from '@/lib/assistant/brief';
+import { botConfigured, digestAndPost } from '@/lib/telegram/bot';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +30,10 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
+  // Заодно — слова недели из телеги. Обычно их разбирает сам бот на первом
+  // сообщении новой недели; это запасной путь, если в чате тишина.
+  if (botConfigured()) await digestAndPost(KNOWN_SLANG).catch((error) => console.warn('[podshar] слова недели не разобрались:', error));
+
   const publicKey = process.env.VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return NextResponse.json({ sent: 0, reason: 'no keys' });
