@@ -38,6 +38,7 @@ import {
 } from '@/lib/gym/diary';
 import { EXERCISES, exerciseName, kindOf } from '@/lib/gym/exercises';
 import { PARTS, isPart, sleepNormFor, unitOf } from '@/lib/gym/norms';
+import { sleepAnalysis, sleepBrief } from '@/lib/gym/sleep-analysis';
 
 /**
  * Мопс-тренер: что он видит в дневнике зала и что может в него записать.
@@ -84,7 +85,8 @@ export const GYM_DIARY_TOOL: Anthropic.Beta.BetaTool = {
           'overview: goal, body data, daily targets, goals, the weekly plan and today in short. ' +
           'food: one day of meals with totals against the targets, plus the last seven days. ' +
           'training: the workout in progress, recent workouts with their sets, records, the plan. ' +
-          'sleep: the last fourteen nights. body: measurements and goals.'
+          'sleep: an analysis of the last four weeks — last night, sleep debt, rhythm, weekends, watch phases, sleep before workouts — and the last fourteen nights. ' +
+          'body: measurements and goals.'
       },
       day: { type: 'string', description: 'Only for food: YYYY-MM-DD worked out from today. Empty string means today.' }
     },
@@ -457,7 +459,6 @@ async function overview(userId: string, today: string, locale: Locale) {
   const logged = food.filter((d) => d.entries > 0);
   const week = workouts.filter((w) => dayOfMs(w.startedAt) >= from);
   const done = week.some((w) => dayOfMs(w.startedAt) === today);
-  const hours = sleep.length ? sleep.reduce((s, n) => s + n.minutes, 0) / sleep.length / 60 : null;
   return [
     `Profile: goal ${profile.goal} · height ${profile.heightCm ?? 'not set'} cm · ${profile.sex} · activity ${profile.activity} · ` +
       `age ${profile.age ?? 'unknown'} · weight ${profile.weightKg ?? 'never measured'}${profile.weightKg ? ' kg (latest)' : ''}`,
@@ -468,7 +469,7 @@ async function overview(userId: string, today: string, locale: Locale) {
       `workout ${active ? 'in progress' : done ? 'done' : 'none yet'}`,
     `Last 7 days: ${week.length} workouts; food logged on ${logged.length} days` +
       (logged.length ? `, average ${round(logged.reduce((s, d) => s + d.kcal, 0) / logged.length)} kcal` : '') +
-      `; sleep ${hours === null ? 'not logged' : `${hours.toFixed(1)} h on average over ${sleep.length} nights`}`
+      `; ${sleepBrief({ nights: sleep, today, norm: sleepNormFor(profile.age ?? 17) })}`
   ].join('\n');
 }
 
@@ -518,14 +519,24 @@ async function training(userId: string, locale: Locale) {
   ].join('\n');
 }
 
-async function sleepOf(userId: string, today: string) {
-  const [profile, nights] = await Promise.all([gymProfile(userId, today), sleepRange(userId, shiftDay(today, -13), today)]);
-  const norm = sleepNormFor(profile.age ?? 17);
-  return [
-    `Norm for their age: ${norm.low}–${norm.high} h; under ${norm.short} h is short.`,
-    nights.map((n) => `- [${n.id}] woke ${n.night}: asleep ${clock(n.bedAt)}, up ${clock(n.wakeAt)} — ${(n.minutes / 60).toFixed(1)} h`).join('\n') ||
-      'No nights logged in the last two weeks.'
-  ].join('\n');
+async function sleepOf(userId: string, today: string, locale: Locale) {
+  const [profile, nights, workouts, plan] = await Promise.all([
+    gymProfile(userId, today),
+    sleepRange(userId, shiftDay(today, -27), today),
+    recentWorkouts(userId, 30),
+    planOf(userId)
+  ]);
+  const day = plan.find((d) => d.weekday === weekdayOf(today));
+  return sleepAnalysis({
+    nights,
+    today,
+    norm: sleepNormFor(profile.age ?? 17),
+    trainedDays: workouts.filter((w) => w.finishedAt !== null).map((w) => dayOfMs(w.startedAt)),
+    todayPlan:
+      day && (day.title || day.items.length)
+        ? [day.title, day.items.map((i) => exerciseName(i.exercise, locale)).join(', ')].filter(Boolean).join(' — ')
+        : ''
+  });
 }
 
 async function body(userId: string, locale: Locale) {
@@ -563,7 +574,7 @@ export async function runGymLookup(name: string, input: unknown, userId: string,
   try {
     if (what === 'food') return await mealsOf(userId, dayOrToday(day ?? '', today), today);
     if (what === 'training') return await training(userId, locale);
-    if (what === 'sleep') return await sleepOf(userId, today);
+    if (what === 'sleep') return await sleepOf(userId, today, locale);
     if (what === 'body') return await body(userId, locale);
     return await overview(userId, today, locale);
   } catch (error) {
