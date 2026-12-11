@@ -411,6 +411,38 @@
       "stationLookup": "SBB haben nicht geantwortet, versuch es nochmal",
       "stationNotFound": "diese station kennen SBB nicht",
       "stopBad": "die station war nicht lesbar"
+    },
+    "trip": {
+      "label": "unterwegs zum termin",
+      "asking": "frage SBB…",
+      "leaveAt": "los um {time}",
+      "leaveNow": "läuft schon · nächster um {time}",
+      "arrive": "da um {time}",
+      "platform": "gleis {platform}",
+      "noHome": "leg deine station fest, dann sag ich, wann du los musst",
+      "there": "du wohnst direkt dort, nichts zu fahren",
+      "none": "SBB findet nichts, womit du es schaffst",
+      "failed": "SBB antwortet nicht",
+      "howTo": "wie hinkommen",
+      "gone": "diesen termin gibt es nicht. vielleicht wurde er gelöscht",
+      "allDay": "ganztägig — da gibt es nichts zu erwischen",
+      "noStationEvent": "der termin hat keine station. wähl eine im kalender, unter «mehr»",
+      "raceTitle": "wer ist zuerst da",
+      "raceNow": "wer ist zuerst da, wenn alle jetzt losgehen",
+      "first": "erster",
+      "behind": "+{min} min",
+      "you": "{name} (du)",
+      "leaves": "fährt {time}",
+      "livesThere": "wohnt an der station",
+      "noStation": "keine station angegeben",
+      "lastHome": "letzter nach hause: {from} → {to}",
+      "lastHomeAllNight": "nach hause fahren nachtlinien bis morgens. letzter vor dem morgen: {from} → {to}",
+      "lastNone": "SBB findet keinen letzten",
+      "lastFailed": "SBB antwortet nicht zum letzten",
+      "lastToday": "letzter heute: {from} → {to}",
+      "lastOn": "letzter am {day}: {from} → {to}",
+      "lastAllNight": "heute nacht fahren nachtlinien bis morgens. letzter vor dem morgen: {from} → {to}",
+      "lastGone": "der letzte heute ist schon weg, um {time}"
     }
   },
   "games": {
@@ -466,12 +498,16 @@
       "endsBeforeStart": "es endet vor dem anfang",
       "gone": "das hat schon jemand entfernt",
       "signedOut": "du wurdest wohl abgemeldet",
-      "invalid": "irgendwas im formular passt nicht"
+      "invalid": "irgendwas im formular passt nicht",
+      "stationLookup": "SBB antwortet nicht zur station, versuch es nochmal",
+      "stationNotFound": "diese station kennt SBB nicht",
+      "stopBad": "station nicht erkannt"
     },
     "more": "{count} weitere",
     "moreFields": "mehr",
     "noDate": "datum wählen",
-    "clear": "Datum entfernen"
+    "clear": "Datum entfernen",
+    "station": "station"
   },
   "todos": {
     "title": "aufgaben",
@@ -584,7 +620,8 @@
       "scale": "vier knöpfe rechts: tag, woche, monat, jahr. wie outlook, nur weniger deprimierend",
       "now": "die rote linie quer durch den tag ist jetzt. nur in tag und woche, ein monat hat keine stunden",
       "day": "der gewählte tag unter dem raster. was drin ist, um wie viel uhr und wer es eingetragen hat",
-      "add": "der hinzufügen-knopf. name und tag, der rest nach lust. das datumsfeld ist unseres, nicht das vom browser"
+      "add": "der hinzufügen-knopf. name und tag, der rest nach lust. das datumsfeld ist unseres, nicht das vom browser",
+      "station": "eine station am termin, unter «mehr». damit zeigt der termin, wann du los musst"
     },
     "profile": {
       "here": "dein profil. name, handle, mail, geburtstag, dota, brawl, passwort, zeichen",
@@ -619,7 +656,9 @@
       "search": "zwei felder und ein tauschknopf dazwischen. station aus der liste nehmen, sonst bleibt der knopf tot",
       "board": "die abfahrtstafel: was gerade wegfährt, von welchem gleis und wie viel später",
       "roads": "die strecken, die du gemerkt hast. der name ist änderbar, die strecke öffnet mit einem druck",
-      "station": "deine heimatstation. sie ist aus dem profil hierher gezogen, dort gibt es sie nicht mehr"
+      "station": "deine heimatstation. sie ist aus dem profil hierher gezogen, dort gibt es sie nicht mehr",
+      "event": "ein termin aus dem kalender: wann los, wer von den dreien zuerst da ist und der letzte nach hause. öffnet über «wie hinkommen» unter dem termin",
+      "last": "die letzte verbindung der nacht unter einer gefundenen strecke. in den nächten auf samstag und sonntag fahren nachtlinien bis morgens"
     },
     "gym": {
       "here": "das gym. ein kellergym: die tafel mit dem plan, der mops stemmt die übung des tages, und unten — training, ernährung und schlaf",

@@ -2,10 +2,16 @@ import 'server-only';
 
 import type Anthropic from '@anthropic-ai/sdk';
 
-import { rangeEvents } from '@/lib/calendar/events';
+import { rangeEvents, zurichAt } from '@/lib/calendar/events';
 import { ZONE, dayKey, shiftDay, visibleDays } from '@/lib/calendar/scales';
+import { journeys } from '@/lib/sbb';
 import { boardNotes } from '@/lib/todos/board';
-import { getTrains } from '@/lib/trains';
+import { eventStops } from '@/lib/travel/event-stop';
+import { lastTrain, race, serviceNight } from '@/lib/travel/plan';
+import { resolvePlace, type Member, type Resolved } from '@/lib/travel/resolve';
+import { everyone } from '@/lib/travel/saved';
+import { upcomingTrips } from '@/lib/travel/trip';
+import type { Journey } from '@/lib/types';
 import { getWeather } from '@/lib/weather';
 
 /**
@@ -102,23 +108,87 @@ export const WEATHER_TOOL: Anthropic.Beta.BetaTool = {
 };
 
 /**
- * Поезда — инструмент без аргументов, и это не лень.
+ * Поезда — справочная по расписанию (второй заход, декабрь 2026).
  *
- * Спрашивать нечего: `getTrains` отдаёт ближайшие отправления от Цюриха до
- * домашней станции каждого из троих, и это весь вопрос целиком. Поле «чей»
- * было бы лишним — в ответе всего три строки, и модель видит, в какой из них
- * имя того, с кем говорит. `strict` тут тоже ни к чему: нечего проверять.
+ * Первый заход был инструментом без аргументов: ближайшие с HB домой каждому
+ * из троих, и модель сама находила строку с именем собеседника. Этого хватало
+ * на «когда домой», но не на справочную: «как из Винти в Берн завтра к девяти»,
+ * «когда последний», «к Борису». Теперь у инструмента откуда, куда, день, час и
+ * режим. Станции — словами, как их сказали: что именно взято, решает
+ * `travel/resolve.ts` по тому же правилу «не угадывать», а не модель.
+ *
+ * День и час — строками фиксированного вида, как у `add_event`: перечисление
+ * на все часы суток не составить. Разбор — в коде, мусор отвечает словами.
  */
 export const TRAINS_TOOL: Anthropic.Beta.BetaTool = {
   name: 'trains',
   description:
-    'Look at the next trains home from Zürich HB for each of the three of them. ' +
-    'Use this for anything about getting home, catching a train, or how late ' +
-    'the last one is.',
-  input_schema: { type: 'object', properties: {}, additionalProperties: false }
+    'The timetable desk: real SBB connections between two Swiss stops — trains, trams, buses. ' +
+    'Use this for anything about getting somewhere or getting home, when to leave, or how late ' +
+    'the last one runs. Never guess a time.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      from: {
+        type: 'string',
+        description:
+          'Where from, as they said it: a stop ("Oerlikon", "Bern"), "home" for their own station, ' +
+          'or one of the three by name for that person\'s station. Empty string means Zürich HB.'
+      },
+      to: {
+        type: 'string',
+        description: 'Where to, the same way. Empty string means their own home station.'
+      },
+      mode: {
+        type: 'string',
+        enum: ['leave', 'arrive', 'last'],
+        description:
+          '"leave": connections leaving at or after day+time. "arrive": ones that get there by ' +
+          'day+time. "last": the last connection of that night (time is ignored).'
+      },
+      day: {
+        type: 'string',
+        description: 'The date as exactly YYYY-MM-DD, worked out from the date you were given. Empty string means today.'
+      },
+      time: {
+        type: 'string',
+        description: 'Zurich time as exactly HH:MM, 24-hour. Empty string means right now.'
+      }
+    },
+    required: ['from', 'to', 'mode', 'day', 'time'],
+    additionalProperties: false
+  },
+  strict: true
 };
 
-export const LOOKUP_TOOLS = [CALENDAR_TOOL, BOARD_TOOL, WEATHER_TOOL, TRAINS_TOOL];
+/**
+ * Поездка на событие календаря: когда выезжать, кто из троих первый, последний
+ * домой. Отдельным инструментом, а не тремя вызовами `trains`: гонка — это
+ * три маршрута разом, и по одному на ход они съели бы весь `MAX_STEPS`.
+ */
+export const TRIP_TOOL: Anthropic.Beta.BetaTool = {
+  name: 'trip',
+  description:
+    'For an event in the shared calendar that has a station: when this person has to leave ' +
+    'home to make it, who of the three gets there first, and the last connection home after. ' +
+    'Use this for "when do I leave for X", "who is first at X", "how do we get to X".',
+  input_schema: {
+    type: 'object',
+    properties: {
+      event: {
+        type: 'string',
+        description:
+          'A word or two from the event\'s title as they said it ("кино", "basket"). Empty string ' +
+          'means the next upcoming event that has a station.'
+      }
+    },
+    required: ['event'],
+    additionalProperties: false
+  },
+  strict: true
+};
+
+export const LOOKUP_TOOLS = [CALENDAR_TOOL, BOARD_TOOL, WEATHER_TOOL, TRAINS_TOOL, TRIP_TOOL];
 
 const LOOKUP_NAMES = new Set(LOOKUP_TOOLS.map((tool) => tool.name));
 
@@ -156,10 +226,13 @@ function nowInZurich(): { key: string; line: string } {
  */
 function eventLine(
   span: string,
-  event: Awaited<ReturnType<typeof rangeEvents>>[string][number]
+  event: Awaited<ReturnType<typeof rangeEvents>>[string][number],
+  station: string | null
 ) {
   const by = `added by ${event.author}`;
-  if (event.allDay) return `${span} all day — ${event.title} · ${by}`;
+  // Станция — чтобы мопс знал, что про это событие можно спросить `trip`.
+  const stop = station ? ` · station ${station}` : '';
+  if (event.allDay) return `${span} all day — ${event.title}${stop} · ${by}`;
 
   const clock = (at: Date) =>
     new Intl.DateTimeFormat('en-GB', {
@@ -173,7 +246,7 @@ function eventLine(
     ? `${clock(event.startsAt)}-${clock(event.endsAt)}`
     : clock(event.startsAt);
   const where = event.location ? ` · at ${event.location}` : '';
-  return `${span} ${hours} — ${event.title}${where} · ${by}`;
+  return `${span} ${hours} — ${event.title}${where}${stop} · ${by}`;
 }
 
 async function readCalendar(when: string): Promise<string> {
@@ -204,8 +277,9 @@ async function readCalendar(when: string): Promise<string> {
     }
   }
 
+  const stops = await eventStops([...seen.keys()]);
   const rows = [...seen.values()].map(({ first, last, event }) =>
-    eventLine(first === last ? first : `${first}…${last}`, event)
+    eventLine(first === last ? first : `${first}…${last}`, event, stops[event.id]?.name ?? null)
   );
 
   const range = days.length === 1 ? days[0] : `${days[0]} … ${days[days.length - 1]}`;
@@ -277,41 +351,150 @@ async function readWeather(when: string): Promise<string> {
   return `${now}\nTHE WEEK AHEAD:\n${rows.join('\n')}`;
 }
 
-async function readTrains(): Promise<string> {
-  const rows = await getTrains();
-  if (rows.length === 0) return 'no trains to read — say you cannot see them.';
+const clockOf = (at: number) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: ZONE, hour: '2-digit', minute: '2-digit', hour12: false }).format(
+    new Date(at)
+  );
 
-  const clock = (at: number) =>
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: ZONE,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false
-    }).format(new Date(at));
+/** `S9 18:04 from platform 3 → 18:41, direct, 37 min` — одна поездка строкой. */
+function journeyLine(j: Journey): string {
+  const lines = j.legs.map((leg) => leg.line).join(' + ') || '?';
+  const late = j.delay > 0 ? ` (+${j.delay} min late)` : '';
+  const where = j.platform ? ` from platform ${j.platform}` : '';
+  const changes = j.transfers > 0 ? `${j.transfers} change(s)` : 'direct';
+  return `${lines} ${clockOf(j.departs)}${late}${where} → arrives ${clockOf(j.arrives)}, ${changes}, ${j.minutes} min`;
+}
 
+/** Что сказать модели про станцию, которую взять не вышло. */
+function unresolved(side: string, said: string, r: Exclude<Resolved, { kind: 'ok' }>): string {
+  if (r.kind === 'noHome') return `${r.who} has not set a home station on the site, so "${side}" cannot be worked out — say so; it is set on the trains page.`;
+  if (r.kind === 'many')
+    return `"${said}" (${side}) matches several stops: ${r.options.map((o) => o.name).join('; ')}. Ask which one they mean — do not pick.`;
+  return `SBB knows no stop called "${said}" (${side}). Say so and ask them to name it differently.`;
+}
+
+async function people(userId: string): Promise<{ asker: Member; members: Member[] }> {
+  const members = await everyone();
+  const asker = members.find((m) => m.id === userId) ?? { id: userId, name: 'them', station: null };
+  return { asker, members };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+async function readTrains(
+  args: { from?: string; to?: string; mode?: string; day?: string; time?: string },
+  userId: string
+): Promise<string> {
+  const { line, key } = nowInZurich();
+  const { asker, members } = await people(userId);
+  const said = { from: args.from ?? '', to: args.to ?? '' };
+
+  const [from, to] = await Promise.all([
+    resolvePlace(said.from, asker, members, 'hb'),
+    resolvePlace(said.to, asker, members, 'home')
+  ]);
+  if (from.kind !== 'ok') return `${line}\n${unresolved('from', said.from, from)}`;
+  if (to.kind !== 'ok') return `${line}\n${unresolved('to', said.to, to)}`;
+  if (from.station.id === to.station.id) return `${line}\nFrom and to are the same stop (${from.station.name}) — nothing to ride.`;
+
+  const day = args.day && DAY.test(args.day) ? args.day : '';
+  const time = args.time && CLOCK.test(args.time) ? args.time : '';
+  if ((args.day && !day) || (args.time && !time)) {
+    return `${line}\nThe day must be YYYY-MM-DD and the time HH:MM — ask them again rather than guess.`;
+  }
+
+  const head =
+    `${line}\nFROM ${from.station.name} (for ${from.how}) TO ${to.station.name} (for ${to.how}). ` +
+    'Name both stops in your answer.';
+
+  if (args.mode === 'last') {
+    const night = day || serviceNight();
+    const last = await lastTrain(from.station.id, to.station.id, night);
+    if (!last) return `${head}\nSBB found no last connection for the night of ${night}. Say so.`;
+    const gone = last.journey.departs + last.journey.delay * 60_000 < Date.now();
+    return (
+      `${head}\nLAST CONNECTION on the night of ${night}: ${journeyLine(last.journey)}` +
+      (last.allNight ? '\nNight lines run until the morning that night, so this is the last before the first morning trains.' : '') +
+      (gone ? '\nIt has already left.' : '')
+    );
+  }
+
+  const arriving = args.mode === 'arrive';
+  const when = day || time ? zurichAt(day || key, time || nowClock()) : null;
+  if (arriving && !when) return `${head}\n"arrive" needs a time to arrive by — ask them for it.`;
+
+  const list = await journeys({ from: from.station.id, to: to.station.id, when, arriving });
   const now = Date.now();
-  const lines = rows.map((row) => {
-    const who = `${row.displayName} (${row.station ?? 'no home station set'})`;
-    if (row.atHB) return `${who}: already at Zürich HB, no train needed.`;
-    if (!row.station) return `${who}: has not told the site where they live, so there is nothing to look up.`;
-    if (row.failed) return `${who}: SBB did not answer — say you could not see this one.`;
+  // Только то, что ещё не ушло: кеш живёт минуту, и за минуту поезд уезжает.
+  const shown = (arriving ? list.filter((j) => when && j.arrives <= when.getTime()).slice(-4) : list)
+    .filter((j) => j.departs + j.delay * 60_000 > now)
+    .slice(0, 4);
+  if (shown.length === 0) return `${head}\nNo connections found for that time. Say so.`;
 
-    // Только то, что ещё не ушло. Кешу минута, и за неё поезд успевает уехать;
-    // назвать ушедший поезд следующим — ровно та ошибка, из-за которой на него
-    // и опаздывают.
-    const next = row.departures.filter((d) => d.departs + d.delay * 60_000 > now).slice(0, 3);
-    if (next.length === 0) return `${who}: nothing left today.`;
+  const what = arriving
+    ? `CONNECTIONS ARRIVING BY ${clockOf(when!.getTime())} on ${dayKey(when!)} (the last one listed leaves latest and still makes it):`
+    : `CONNECTIONS LEAVING${when ? ` FROM ${clockOf(when.getTime())} on ${dayKey(when)}` : ' NOW'}:`;
+  return `${head}\n${what}\n${shown.map((j) => `- ${journeyLine(j)}`).join('\n')}`;
+}
 
-    const when = next.map((d) => {
-      const late = d.delay > 0 ? ` (+${d.delay} min late)` : '';
-      const where = d.platform ? `, platform ${d.platform}` : '';
-      const changes = d.transfers > 0 ? `, ${d.transfers} change(s)` : ', direct';
-      return `${d.line} at ${clock(d.departs)}${late}${where}, arrives ${clock(d.arrives)}${changes}`;
-    });
-    return `${who}: ${when.join(' | ')}`;
-  });
+/** «ЧЧ:ММ» сейчас по Цюриху. */
+function nowClock(): string {
+  return clockOf(Date.now());
+}
 
-  return `TRAINS FROM ZÜRICH HB, as of ${clock(now)} Zurich:\n${lines.join('\n')}`;
+async function readTrip(args: { event?: string }, userId: string): Promise<string> {
+  const { line } = nowInZurich();
+  const found = await upcomingTrips(args.event ?? '');
+  if (found.length === 0) {
+    return (
+      `${line}\nNo upcoming event${args.event ? ` matching "${args.event}"` : ''} in the next two weeks has a ` +
+      'station set. A station is picked in the calendar, under "more" when editing the event. Say so — do not guess one.'
+    );
+  }
+
+  const event = found[0];
+  const station = event.station!;
+  const { asker, members } = await people(userId);
+  const runners = await race(members, station, event.startsAt);
+  const started = event.startsAt.getTime() <= Date.now();
+
+  const head =
+    `${line}\nEVENT: ${event.title}, ${dayKey(event.startsAt)} ${clockOf(event.startsAt.getTime())}` +
+    `${event.location ? `, at ${event.location}` : ''}, station ${station.name}.` +
+    (found.length > 1 ? ` (Other matching events: ${found.slice(1, 4).map((e) => `${e.title} ${dayKey(e.startsAt)}`).join('; ')}.)` : '');
+
+  const row = (r: (typeof runners)[number]) => {
+    const who = r.id === userId ? `${r.name} (the one asking)` : r.name;
+    if (r.state === 'there') return `${who}: lives at that station, already there.`;
+    if (r.state === 'noStation') return `${who}: has no home station set — cannot say.`;
+    if (r.state === 'failed') return `${who}: SBB did not answer.`;
+    if (r.state === 'none' || !r.journey) return `${who}: SBB found nothing that makes it.`;
+    return `${who}: from ${r.station?.name} — ${journeyLine(r.journey)}`;
+  };
+
+  const mine = runners.find((r) => r.id === userId);
+  const lines = [
+    head,
+    started
+      ? 'It has already started, so these are the connections if they leave right now.'
+      : 'Each line is the LATEST connection that still arrives by the start — leaving later means being late.',
+    `THIS PERSON: ${mine ? row(mine) : 'unknown'}`,
+    'WHO GETS THERE FIRST (in order of arrival):',
+    ...runners.map((r, i) => `${i + 1}. ${row(r)}`)
+  ];
+
+  if (asker.station && asker.station.id !== station.id) {
+    const end = event.endsAt ?? event.startsAt;
+    const night = serviceNight(end);
+    const last = await lastTrain(station.id, asker.station.id, night).catch(() => null);
+    lines.push(
+      last
+        ? `LAST WAY HOME for this person that night: ${journeyLine(last.journey)}${last.allNight ? ' (night lines run until morning)' : ''}`
+        : 'LAST WAY HOME: SBB did not find one.'
+    );
+  }
+  return lines.join('\n');
 }
 
 /**
@@ -327,11 +510,21 @@ export async function runLookup(
   input: unknown,
   userId: string
 ): Promise<string> {
-  const args = (input ?? {}) as { when?: string; which?: string };
+  const args = (input ?? {}) as {
+    when?: string;
+    which?: string;
+    from?: string;
+    to?: string;
+    mode?: string;
+    day?: string;
+    time?: string;
+    event?: string;
+  };
   try {
     if (name === 'calendar') return await readCalendar(args.when ?? 'week');
     if (name === 'weather') return await readWeather(args.when ?? 'now');
-    if (name === 'trains') return await readTrains();
+    if (name === 'trains') return await readTrains(args, userId);
+    if (name === 'trip') return await readTrip(args, userId);
     return await readBoard(args.which ?? 'shared', userId);
   } catch (error) {
     console.warn(`[podshar] инструмент ${name} не отработал:`, error);

@@ -411,6 +411,38 @@
       "stationLookup": "SBB did not answer, try again",
       "stationNotFound": "SBB do not know that station",
       "stopBad": "could not read that station"
+    },
+    "trip": {
+      "label": "heading to an event",
+      "asking": "asking SBB…",
+      "leaveAt": "leave at {time}",
+      "leaveNow": "already started · next one at {time}",
+      "arrive": "there at {time}",
+      "platform": "pl. {platform}",
+      "noHome": "set your station and I will tell you when to leave",
+      "there": "you live right there, nowhere to ride",
+      "none": "SBB found nothing that makes it",
+      "failed": "SBB didn't answer",
+      "howTo": "how to get there",
+      "gone": "no such event. maybe someone took it down",
+      "allDay": "an all-day thing — nothing to be on time for",
+      "noStationEvent": "this event has no station. pick one in the calendar, under \"more\"",
+      "raceTitle": "who gets there first",
+      "raceNow": "who gets there first if you all leave now",
+      "first": "first",
+      "behind": "+{min} min",
+      "you": "{name} (you)",
+      "leaves": "leaves {time}",
+      "livesThere": "lives at the station",
+      "noStation": "no station set",
+      "lastHome": "last one home: {from} → {to}",
+      "lastHomeAllNight": "night lines run home till morning. last before morning: {from} → {to}",
+      "lastNone": "SBB found no last one",
+      "lastFailed": "SBB didn't answer about the last one",
+      "lastToday": "last one tonight: {from} → {to}",
+      "lastOn": "last one on {day}: {from} → {to}",
+      "lastAllNight": "night lines run till morning tonight. last before morning: {from} → {to}",
+      "lastGone": "the last one tonight already left, at {time}"
     }
   },
   "games": {
@@ -466,12 +498,16 @@
       "endsBeforeStart": "it ends before it starts",
       "gone": "somebody removed it already",
       "signedOut": "looks like you were signed out",
-      "invalid": "something in the form is off"
+      "invalid": "something in the form is off",
+      "stationLookup": "SBB didn't answer about the station, try again",
+      "stationNotFound": "SBB knows no such station",
+      "stopBad": "couldn't read the station"
     },
     "more": "{count} more",
     "moreFields": "more",
     "noDate": "pick a date",
-    "clear": "Clear the date"
+    "clear": "Clear the date",
+    "station": "station"
   },
   "todos": {
     "title": "tasks",
@@ -584,7 +620,8 @@
       "scale": "four buttons on the right: day, week, month, year. like outlook, only less depressing",
       "now": "the red line across the day is now. day and week only; a month has no hours to put it on",
       "day": "the day you picked, under the grid. what is on it, at what time, and who put it there",
-      "add": "the add button. a name and a day, the rest if you feel like it. the date picker is ours, not the browser's"
+      "add": "the add button. a name and a day, the rest if you feel like it. the date picker is ours, not the browser's",
+      "station": "a station on the event, under \"more\". with it the event shows when to leave"
     },
     "profile": {
       "here": "your profile. name, handle, email, birthday, dota, brawl, password, mark",
@@ -619,7 +656,9 @@
       "search": "two fields and a swap button between them. take the station from the list or the button stays dead",
       "board": "the station board: what is leaving right now, from which platform and how late it runs",
       "roads": "the routes you saved. the name can change, the route opens in one press",
-      "station": "your home station. it moved here from the profile, it is not there any more"
+      "station": "your home station. it moved here from the profile, it is not there any more",
+      "event": "an event from the calendar: when to leave, who of the three gets there first and the last one home. opens from \"how to get there\" under the event",
+      "last": "the last connection of the night under a found route. friday and saturday nights the night lines run till morning"
     },
     "gym": {
       "here": "the gym. a basement gym: the plan board, the pug lifting today's exercise, and below — lifting, food and sleep",

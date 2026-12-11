@@ -158,7 +158,7 @@ server components. MUI, Chakra и прочие наборы дают корпо�
   Модель меняется одной строкой, провайдер — нет: инструменты и кеш в
   `model.ts` написаны под API Anthropic.
 - Мопсов два. Помощник на сайте умеет `navigate`, справки `board`,
-  `calendar`, `trains`, `weather` и записи `add_event`, `pin_note`. Тренер в
+  `calendar`, `trains`, `trip`, `weather` и записи `add_event`, `pin_note`. Тренер в
   зале — всё то же плюс дневник: `gym_diary`, `log_food`, `log_workout`,
   `log_sleep`, `log_measure`, `set_gym_plan`, `set_gym_profile`,
   `add_gym_goal`, `remove_gym_entry`.

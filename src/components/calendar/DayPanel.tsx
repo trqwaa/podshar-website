@@ -6,7 +6,10 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { saveEvent, deleteEvent, type CalendarState } from '@/lib/calendar/actions';
 import type { Locale } from '@/i18n/routing';
+import { StationField } from '@/components/trains/StationField';
+import type { Station } from '@/lib/types';
 import { DayField } from './DayField';
+import { LeaveBy } from './LeaveBy';
 
 const ZONE = 'Europe/Zurich';
 
@@ -20,6 +23,8 @@ export type DayEvent = {
   endsAt: string | null;
   allDay: boolean;
   author: string;
+  /** К какой станции ехать (`travel/event-stop.ts`). Есть — под событием «когда выезжать». */
+  station: Station | null;
 };
 
 /**
@@ -111,10 +116,14 @@ export function DayPanel({
 
                 <span className="min-w-0 flex-1">
                   <span className="block text-base leading-snug text-ink">{event.title}</span>
-                  {event.location || event.description ? (
+                  {event.location || event.description || event.station ? (
                     <span className="mt-0.5 block text-sm leading-snug text-ink-muted">
-                      {[event.location, event.description].filter(Boolean).join(' · ')}
+                      {[event.location, event.station?.name, event.description].filter(Boolean).join(' · ')}
                     </span>
+                  ) : null}
+                  {/* Без часа успевать не к чему: «весь день» — это не поезд. */}
+                  {event.station && !event.allDay ? (
+                    <LeaveBy eventId={event.id} startsAt={event.startsAt} endsAt={event.endsAt} />
                   ) : null}
                 </span>
 
@@ -185,7 +194,9 @@ function EventForm({
 }) {
   const t = useTranslations('calendar');
   const [state, action] = useActionState<CalendarState, FormData>(saveEvent, {});
-  const [more, setMore] = useState(Boolean(event?.location || event?.description || event?.endsAt));
+  const [more, setMore] = useState(
+    Boolean(event?.location || event?.description || event?.endsAt || event?.station)
+  );
   const first = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -271,6 +282,10 @@ function EventForm({
               className="w-full rounded border-2 border-rule bg-canvas px-3 py-2.5 text-base text-ink outline-none transition-colors focus:border-ink"
             />
           </Field>
+          {/* Станция — отдельно от «где»: «где» — это «Kino Abaton», его SBB
+              не поймёт, а угадывать станцию по тексту нельзя. Выбор из
+              списка, как на поездах; по ней считается «когда выезжать». */}
+          <StationField name="stop" label={t('station')} station={event?.station ?? null} />
           <Field label={t('details')}>
             <textarea
               name="description"

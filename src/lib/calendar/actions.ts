@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { readSession } from '@/lib/auth/session';
 import { zurichAt, zurichMidnight } from '@/lib/calendar/events';
+import { checkStop, eventStopKey, putEventStop } from '@/lib/travel/event-stop';
 
 /**
  * Всё, что страница календаря умеет менять.
@@ -39,11 +40,17 @@ const Event = z
     time: z.string().trim().optional(),
     endTime: z.string().trim().optional(),
     location: z.string().trim().max(120).optional(),
+    /**
+     * Номер станции, к которой ехать (`travel/event-stop.ts`). Нет поля вовсе —
+     * форма была свёрнута, станцию не трогаем; пустое — станцию убрали.
+     */
+    stop: z.string().trim().optional(),
     description: z.string().trim().max(1000).optional()
   })
   .refine((v) => !v.time || CLOCK.test(v.time), { message: 'badTime', path: ['time'] })
   .refine((v) => !v.endTime || CLOCK.test(v.endTime), { message: 'badTime', path: ['endTime'] })
-  .refine((v) => !v.endDay || DAY.test(v.endDay), { message: 'badDay', path: ['endDay'] });
+  .refine((v) => !v.endDay || DAY.test(v.endDay), { message: 'badDay', path: ['endDay'] })
+  .refine((v) => !v.stop || /^\d{3,12}$/.test(v.stop), { message: 'stopBad', path: ['stop'] });
 
 /**
  * Момент по цюрихским суткам и настенному времени. `18:30` — это 18:30 в Цюрихе,
@@ -72,7 +79,7 @@ export async function saveEvent(
     return { error: parsed.error.issues[0]?.message ?? 'invalid' };
   }
 
-  const { id, title, day, endDay, time, endTime, location, description } = parsed.data;
+  const { id, title, day, endDay, time, endTime, location, description, stop } = parsed.data;
 
   const startsAt = moment(day, time);
   // Конец есть, только если его указали. Событие без конца — это точка на оси,
@@ -81,6 +88,16 @@ export async function saveEvent(
   const endsAt = finishDay ? moment(finishDay, endTime) : null;
 
   if (endsAt && endsAt < startsAt) return { error: 'endsBeforeStart' };
+
+  // Станцию проверяем у SBB до записи: имя берётся оттуда, а не из формы, и
+  // событие без обещанной станции хуже, чем ошибка «SBB не ответили».
+  let station: { id: string; name: string } | null = null;
+  if (stop) {
+    const found = await checkStop(stop);
+    if (found === undefined) return { error: 'stationLookup' };
+    if (!found) return { error: 'stationNotFound' };
+    station = found;
+  }
 
   const data = {
     title,
@@ -98,10 +115,13 @@ export async function saveEvent(
     // открыта, и падать с пятисоткой на этом незачем.
     const changed = await prisma.calendarEvent.updateMany({ where: { id }, data });
     if (changed.count === 0) return { error: 'gone' };
+    if (stop !== undefined) await putEventStop(id, station, startsAt);
   } else {
-    await prisma.calendarEvent.create({
-      data: { ...data, createdById: session.userId }
+    const created = await prisma.calendarEvent.create({
+      data: { ...data, createdById: session.userId },
+      select: { id: true }
     });
+    if (station) await putEventStop(created.id, station, startsAt);
   }
 
   revalidatePath('/calendar');
@@ -119,7 +139,11 @@ export async function deleteEvent(
   const id = z.string().trim().min(1).max(40).safeParse(formData.get('id'));
   if (!id.success) return { error: 'invalid' };
 
-  await prisma.calendarEvent.deleteMany({ where: { id: id.data } });
+  // Станция события живёт рядом, в `countdowns`, — уходит вместе с ним.
+  await prisma.$transaction([
+    prisma.calendarEvent.deleteMany({ where: { id: id.data } }),
+    prisma.countdown.deleteMany({ where: { key: eventStopKey(id.data) } })
+  ]);
 
   revalidatePath('/calendar');
   return { ok: true };

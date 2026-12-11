@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { Hint } from '@/components/Hint';
 import { BoardIcon, RouteIcon } from '@/components/Icons';
 import { Board } from '@/components/trains/Board';
+import { EventCard, EventRace, LastHome, LastLine } from '@/components/trains/EventTrip';
 import { BoardPicker } from '@/components/trains/BoardPicker';
 import { Journeys } from '@/components/trains/Journeys';
 import { MakeHome, SaveRoad } from '@/components/trains/Roads';
@@ -12,8 +13,12 @@ import { SearchForm } from '@/components/trains/SearchForm';
 import { Link } from '@/i18n/routing';
 import { readSession } from '@/lib/auth/session';
 import { resolveLocale } from '@/lib/locale';
+import { zurichAt } from '@/lib/calendar/events';
+import { dayKey, shiftDay } from '@/lib/calendar/scales';
 import { HB_STOP, journeys, stationBoard, stationById } from '@/lib/sbb';
+import { serviceNight } from '@/lib/travel/plan';
 import { homeStation, otherStations, savedRoads } from '@/lib/travel/saved';
+import { tripEvent } from '@/lib/travel/trip';
 import type { Station } from '@/lib/types';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -31,6 +36,8 @@ type Query = {
   view?: string;
   /** Сколько лишних порций поездок подгрузить: 0, 1 или 2. */
   more?: string;
+  /** Событие календаря, на которое едем (`/trains?event=<id>`, ссылка из календаря). */
+  event?: string;
 };
 
 /**
@@ -87,9 +94,29 @@ export default async function TrainsPage({
 
   // Номера из адреса — это чужой ввод. Имена к ним берутся у SBB, а не из
   // ссылки: иначе подсунутое имя станции стояло бы в заголовке страницы.
-  const [from, to] = await Promise.all([look(query.from), look(query.to)]);
-  const arriving = query.mode === 'arrive';
-  const at = typeof query.at === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(query.at) ? query.at : '';
+  const [asFrom, asTo, trip] = await Promise.all([
+    look(query.from),
+    look(query.to),
+    typeof query.event === 'string' && session ? tripEvent(query.event) : Promise.resolve(undefined)
+  ]);
+  const serverNow = Date.now();
+
+  // Поездка на событие — это тот же поиск, заполненный за человека: из дома
+  // (или откуда он сам выбрал) к станции события, «прибыть к» началу. Уже
+  // началось — «выехать сейчас»: успевать не к чему. Станция события взята из
+  // базы, где имя записано рядом с номером, — к SBB за ним не ходим.
+  const goal = trip && trip.station && !trip.allDay ? trip : null;
+  const started = goal ? goal.startsAt.getTime() <= serverNow : false;
+  const from = goal ? (asFrom ?? home) : asFrom;
+  const to = goal ? goal.station : asTo;
+  const arriving = goal ? !started : query.mode === 'arrive';
+  const at = goal
+    ? started
+      ? ''
+      : zurichLocal(goal.startsAt)
+    : typeof query.at === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(query.at)
+      ? query.at
+      : '';
 
   const more = Math.min(2, Math.max(0, Number(query.more) || 0));
   const onBoard = query.view === 'board';
@@ -97,7 +124,14 @@ export default async function TrainsPage({
   const asked = pickStop(query.board);
   const boardStop = asked ?? from?.id ?? home?.id ?? HB_STOP;
   const boardStation = asked ? await look(asked) : (from ?? home);
-  const serverNow = Date.now();
+  // Какая ночь у «последнего»: выбранного дня, иначе текущая (до 04:00 — вчерашняя).
+  // Час до 04:00 — это ещё ночь предыдущего дня, как и у `serviceNight`.
+  const night = at
+    ? Number(at.slice(11, 13)) < 4
+      ? shiftDay(at.slice(0, 10), -1)
+      : at.slice(0, 10)
+    : serviceNight(new Date(serverNow));
+  const tonight = night === serviceNight(new Date(serverNow)) || night === dayKey(new Date(serverNow));
 
   // Свои станции: дом, станции остальных и оба конца каждой сохранённой
   // дороги. Поле предлагает их до того, как человек начал печатать: девять
@@ -164,6 +198,22 @@ export default async function TrainsPage({
         )}
       </div>
 
+      {/* Событие из календаря: шапка из базы сразу, расписание следом. */}
+      {!onBoard && trip !== undefined ? (
+        <EventCard event={trip} locale={locale}>
+          {goal && goal.station ? (
+            <>
+              <Suspense fallback={<Waiting text={t('asking')} />}>
+                <EventRace event={goal} station={goal.station} viewerId={session?.userId ?? null} locale={locale} />
+              </Suspense>
+              <Suspense fallback={null}>
+                <LastHome event={goal} station={goal.station} home={home} locale={locale} />
+              </Suspense>
+            </>
+          ) : null}
+        </EventCard>
+      ) : null}
+
       {onBoard ? (
         <>
           <section className="animate-rise-in flex flex-col gap-3 px-2 [animation-delay:60ms] sm:px-3">
@@ -192,6 +242,16 @@ export default async function TrainsPage({
                 {from.name} → {to.name}
               </p>
 
+              {/* «Последний» — отдельным запросом и своим ожиданием: список
+                  поездок его не ждёт. Над списком: шесть карточек
+                  уводили её за экран телефона. На событии вместо него «последний
+                  домой» в карточке выше — туда, а не обратно, он не нужен. */}
+              {!goal ? (
+                <Suspense fallback={null}>
+                  <LastLine from={from.id} to={to.id} night={night} today={tonight} locale={locale} />
+                </Suspense>
+              ) : null}
+
               <Suspense fallback={<Waiting text={t('asking')} />}>
                 <Found
                   from={from.id}
@@ -208,7 +268,7 @@ export default async function TrainsPage({
                   <Link
                     href={`/trains?from=${from.id}&to=${to.id}${at ? `&at=${at}` : ''}${
                       arriving ? '&mode=arrive' : ''
-                    }&more=${more + 1}`}
+                    }${goal ? `&event=${goal.id}` : ''}&more=${more + 1}`}
                     scroll={false}
                     className="rounded-full border-2 border-rule px-4 py-1.5 text-sm text-ink-muted ps-press hover:bg-sunk hover:text-ink"
                   >
@@ -345,26 +405,26 @@ async function BoardFor({ stop, serverNow }: { stop: string; serverNow: number }
   }
 }
 
+/** Момент — в «2026-09-27T18:00» по Цюриху, как его пишет форма поиска. */
+function zurichLocal(at: Date): string {
+  const day = dayKey(at);
+  const clock = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Zurich',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(at);
+  return `${day}T${clock}`;
+}
+
 /**
  * «2026-09-27T18:00», набранное человеком, — в настоящий момент времени.
  *
- * Считается через смещение Цюриха в этот день, а не `new Date(строка)`:
- * без пояса строка читается как местное время сервера, а сервер на Vercel
- * живёт в UTC. Летом это ровно два часа мимо.
+ * Через `zurichAt` календаря. Прежняя версия разбирала строку `Intl` через
+ * `new Date(...)`, а тот читает её в поясе **сервера**: на Vercel (UTC) это
+ * сходилось, а на машине с цюрихским поясом поиск уезжал на час — «прибыть к
+ * 19:30» показывал поезда к 20:30. Найдено 11 декабря 2026 на «как доехать».
  */
 function zurich(local: string): Date {
-  const naive = new Date(`${local}:00Z`);
-  const shown = new Date(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Europe/Zurich',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    }).format(naive)
-  );
-  return new Date(naive.getTime() + (naive.getTime() - shown.getTime()));
+  return zurichAt(local.slice(0, 10), local.slice(11, 16));
 }

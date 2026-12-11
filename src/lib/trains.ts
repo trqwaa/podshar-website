@@ -12,11 +12,12 @@ import type { Departure, TrainRow } from '@/lib/types';
  * sets theirs once in the trains section; this reads them and asks SBB for the
  * next few connections from HB. No migration.
  *
- * This is now read by exactly one caller: the dog's timetable lookup
- * (`assistant/lookup.ts`), which answers "when is the next train" for whoever
- * is in the chat. The homepage tile it was written for moved into `/trains` as
- * a search, and the general SBB layer lives in `lib/sbb.ts` — richer, and with
- * its own caching. Nothing here should grow: new train work belongs there.
+ * This is now read by exactly one caller: the pult's "trains" answer
+ * (`lib/pult.ts`). The dog used to read it too, until the second trains pass
+ * (December 2026) gave it a real timetable desk on top of `lib/sbb.ts` and
+ * `lib/travel/plan.ts`. The homepage tile it was written for moved into
+ * `/trains` as a search. Nothing here should grow: new train work belongs in
+ * `lib/sbb.ts` and `lib/travel/`.
  *
  * transport.opendata.ch, because it needs no key — the same reasoning as the
  * weather, and fenced the same way (`lib/weather.ts` has the long version):

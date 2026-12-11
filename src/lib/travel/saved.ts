@@ -56,6 +56,27 @@ export async function homeStation(userId: string): Promise<Station | null> {
 }
 
 /**
+ * Все трое со своими станциями — для «кто первый доедет».
+ *
+ * Здесь, в отличие от `otherStations`, есть и сам человек, и те, кто станцию
+ * не задал: в гонке строка «станцию не сказал» — это ответ, а не мусор.
+ */
+export async function everyone(): Promise<{ id: string; name: string; station: Station | null }[]> {
+  if (!authConfigured()) return [];
+
+  const users = await prisma.user.findMany({
+    orderBy: { createdAt: 'asc' },
+    select: { id: true, displayName: true, homeLocation: { select: { label: true, stopId: true } } }
+  });
+
+  return users.map((user) => {
+    const stop = user.homeLocation?.stopId;
+    const label = user.homeLocation?.label;
+    return { id: user.id, name: user.displayName, station: stop && label ? { id: stop, name: label } : null };
+  });
+}
+
+/**
  * Станции остальных — чтобы «доехать к своим» было одним нажатием.
  *
  * Себя в списке нет: ехать к себе незачем. Тех, кто станцию не назвал, тоже —
