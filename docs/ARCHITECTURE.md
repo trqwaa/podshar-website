@@ -1,5 +1,9 @@
 # Podshar — architectural blueprint
 
+> This is the original plan, not a description of what runs today. How the
+> site is actually built, why the stack is what it is, and where it parted
+> ways with this blueprint — `docs/STACK.md`.
+
 A private hub for three people. Everything below follows from that one fact:
 there is no growth curve to design for, no tenancy model, no moderation queue.
 What there *is* instead is an unusual amount of integration surface for the size
