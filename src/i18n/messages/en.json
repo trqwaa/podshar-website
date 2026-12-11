@@ -1559,7 +1559,8 @@
       "hours": "{hours} h",
       "norm": "target at {age}: {low}–{high} h",
       "week": "two weeks",
-      "avg": "average {hours} h",
+      "normShort": "target",
+      "avgShort": "this week",
       "empty": "no nights yet. log last night — it is just two times",
       "remove": "remove",
       "sources": {

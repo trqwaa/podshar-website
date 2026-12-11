@@ -1559,7 +1559,8 @@
       "hours": "{hours} h",
       "norm": "ziel mit {age}: {low}–{high} h",
       "week": "zwei wochen",
-      "avg": "im schnitt {hours} h",
+      "normShort": "ziel",
+      "avgShort": "diese woche",
       "empty": "noch keine nächte. trag die letzte ein — das sind nur zwei uhrzeiten",
       "remove": "entfernen",
       "sources": {

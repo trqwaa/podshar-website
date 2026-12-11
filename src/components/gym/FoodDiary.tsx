@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ComponentType } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -14,8 +14,8 @@ import type { Targets } from '@/lib/gym/norms';
 import { FoodPhoto } from './FoodPhoto';
 import { MicButton, type MicControl } from '../voice/MicButton';
 import { useVoiceSend } from '../voice/VoiceProvider';
-import { AppleIcon, CheckIcon, MoonIcon, PencilIcon, SunIcon, SunriseIcon, TrashIcon } from './icons';
-import { MEALS, MealSwitch, type Meal } from './MealSwitch';
+import { CheckIcon, PencilIcon, TrashIcon } from './icons';
+import { MEAL_ICON, MEALS, MealSwitch, type Meal } from './MealSwitch';
 import { BUTTON, CHIP, CHIP_OFF, ErrorLine, GHOST, INPUT, parseNumber, useGymAction } from './ui';
 
 /**
@@ -32,6 +32,33 @@ import { BUTTON, CHIP, CHIP_OFF, ErrorLine, GHOST, INPUT, parseNumber, useGymAct
  * мопс не на связи. Своя еда с цифрами с упаковки — по ссылке. Упаковки со
  * штрихкодом — в кладовке (`Pantry.tsx`, 1.54), сканер переехал туда.
  */
+
+/**
+ * Норма дня — четыре клетки с крупными числами, как норма в целях (1.56) и
+ * цифры на пачке в кладовке: съеденное крупно, норма мелко под ним, полоска
+ * под клеткой. Было — четыре строки «ккал 0 / 3000» с полосками: та же
+ * информация, но читалась абзацем.
+ */
+function Cell({ label, value, target, unit }: { label: string; value: number; target: number; unit: string }) {
+  const share = target > 0 ? value / target : 0;
+  const over = share > 1.08;
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-0.5">
+      <dt className="truncate text-[0.7rem] text-ink-muted">{label}</dt>
+      <dd className={`text-base font-bold leading-tight tabular-nums ${over ? 'text-loss' : 'text-ink'}`}>{Math.round(value)}</dd>
+      <dd className="text-[0.7rem] leading-tight tabular-nums text-ink-muted">
+        / {Math.round(target)}
+        {unit ? ` ${unit}` : ''}
+      </dd>
+      <dd className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-surface">
+        <span
+          className={`block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none ${over ? 'bg-loss' : 'bg-accent'}`}
+          style={{ width: `${Math.min(100, Math.round(share * 100))}%` }}
+        />
+      </dd>
+    </div>
+  );
+}
 
 function Bar({ label, value, target, unit, limit = false }: { label: string; value: number; target: number; unit: string; limit?: boolean }) {
   const share = target > 0 ? value / target : 0;
@@ -461,7 +488,6 @@ function QuickAdd({ day, initialMeal, recent }: { day: string; initialMeal: Meal
   );
 }
 
-const MEAL_ICON: Record<Meal, ComponentType<{ className?: string }>> = { breakfast: SunriseIcon, lunch: SunIcon, dinner: MoonIcon, snack: AppleIcon };
 
 /** Ближе этого к краю экрана перетаскивание прокручивает страницу. */
 const EDGE = 72;
@@ -775,13 +801,13 @@ export function FoodDiary({
         </div>
       ) : null}
 
-      <div className={`grid grid-cols-2 gap-x-4 gap-y-3 ${soft}`}>
-        <Bar label={t('food.kcal')} value={sum.kcal} target={targets.kcal} unit="" />
-        <Bar label={t('food.protein')} value={sum.protein} target={targets.protein} unit={t('food.grams')} />
-        <Bar label={t('food.fat')} value={sum.fat} target={targets.fat} unit={t('food.grams')} />
-        <Bar label={t('food.carbs')} value={sum.carbs} target={targets.carbs} unit={t('food.grams')} />
-      </div>
-      <p className={`-mt-2 text-sm font-medium text-ink ${soft}`}>{left >= 0 ? t('food.left', { kcal: num.format(left) }) : t('food.over', { kcal: num.format(-left) })}</p>
+      <dl className={`grid grid-cols-4 gap-1 rounded-[14px] bg-sunk px-2 py-3 text-center ${soft}`}>
+        <Cell label={t('food.kcal')} value={sum.kcal} target={targets.kcal} unit="" />
+        <Cell label={t('food.protein')} value={sum.protein} target={targets.protein} unit={t('food.grams')} />
+        <Cell label={t('food.fat')} value={sum.fat} target={targets.fat} unit={t('food.grams')} />
+        <Cell label={t('food.carbs')} value={sum.carbs} target={targets.carbs} unit={t('food.grams')} />
+      </dl>
+      <p className={`-mt-3 text-center text-sm font-medium text-ink ${soft}`}>{left >= 0 ? t('food.left', { kcal: num.format(left) }) : t('food.over', { kcal: num.format(-left) })}</p>
 
       {MEALS.map((meal) => {
         const list = shown.filter((e) => e.meal === meal);

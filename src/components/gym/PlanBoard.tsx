@@ -153,16 +153,24 @@ export function PlanBoard({ days, names, today, editable }: { days: PlanDayView[
   }, [note]);
 
   const day = (weekday: number) => local.find((d) => d.weekday === weekday);
+  const named = local.some((d) => d.title.trim() !== '');
   // Название, которое не вписали, — из мышц дня, на языке страницы.
   const auto = (items: PlanItemView[]) => musclesOf(items.map((i) => i.exercise)).map((m) => t(`muscles.${m}`)).join(' · ');
 
   return (
     <div className="relative rounded-[12px] border-[10px] p-4 pb-12 sm:p-6 sm:pb-14" style={{ borderColor: 'color-mix(in oklab, rgb(var(--amber)) 55%, rgb(var(--ink)))', background: 'rgb(var(--chalkboard))' }}>
       <ChalkDust />
-      {/* Справа — место под каракули мелом: на телефоне текст шёл прямо по ним. */}
-      <p className="relative pr-24 text-sm text-surface/60 sm:pr-32">{editable ? t('board.hint') : t('board.readOnly')}</p>
+      {/* Справа — место под каракули мелом: на телефоне текст шёл прямо по ним.
+          Подсказка — пока ни один день не назван: дальше её смысл уже на самой
+          доске, а фраза в десять слов каждый раз читалась заново (второй
+          проход значками). */}
+      {!editable ? (
+        <p className="relative pr-24 text-sm text-surface/60 sm:pr-32">{t('board.readOnly')}</p>
+      ) : !named ? (
+        <p className="relative pr-24 text-sm text-surface/60 sm:pr-32">{t('board.hint')}</p>
+      ) : null}
       {editable ? (
-        <div className="relative mt-3 flex flex-wrap items-center gap-3">
+        <div className={`relative flex flex-wrap items-center gap-3 pr-24 sm:pr-32 ${named ? '' : 'mt-3'}`}>
           <button
             type="button"
             onClick={() => setPrograms(true)}
