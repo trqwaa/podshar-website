@@ -45,12 +45,12 @@ function Cell({ label, value, target, unit }: { label: string; value: number; ta
   return (
     <div className="flex min-w-0 flex-col items-center gap-0.5">
       <dt className="truncate text-[0.7rem] text-ink-muted">{label}</dt>
-      <dd className={`text-base font-bold leading-tight tabular-nums ${over ? 'text-loss' : 'text-ink'}`}>{Math.round(value)}</dd>
-      <dd className="text-[0.7rem] leading-tight tabular-nums text-ink-muted">
+      <dd className={`text-base font-bold leading-tight tabular-nums sm:text-2xl ${over ? 'text-loss' : 'text-ink'}`}>{Math.round(value)}</dd>
+      <dd className="text-[0.7rem] leading-tight tabular-nums text-ink-muted sm:text-xs">
         / {Math.round(target)}
         {unit ? ` ${unit}` : ''}
       </dd>
-      <dd className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-surface">
+      <dd className="mt-1 block h-1.5 w-full max-w-[7rem] overflow-hidden rounded-full bg-surface">
         <span
           className={`block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none ${over ? 'bg-loss' : 'bg-accent'}`}
           style={{ width: `${Math.min(100, Math.round(share * 100))}%` }}
