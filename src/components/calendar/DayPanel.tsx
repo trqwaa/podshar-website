@@ -6,9 +6,13 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { saveEvent, deleteEvent, type CalendarState } from '@/lib/calendar/actions';
 import type { Locale } from '@/i18n/routing';
+import { ChevronIcon } from '@/components/Icons';
 import { StationField } from '@/components/trains/StationField';
+import { Link } from '@/i18n/routing';
+import { EVENT_ICONS, type EventIconKey } from '@/lib/calendar/icons';
 import type { Station } from '@/lib/types';
 import { DayField } from './DayField';
+import { EventIcon } from './EventIcon';
 import { LeaveBy } from './LeaveBy';
 
 const ZONE = 'Europe/Zurich';
@@ -23,8 +27,10 @@ export type DayEvent = {
   endsAt: string | null;
   allDay: boolean;
   author: string;
-  /** К какой станции ехать (`travel/event-stop.ts`). Есть — под событием «когда выезжать». */
+  /** К какой станции ехать (`calendar/extras.ts`). Есть — под событием «когда выезжать». */
   station: Station | null;
+  /** Значок из закрытого набора (`calendar/icons.ts`), рисуется слева от события. */
+  icon: EventIconKey | null;
 };
 
 /**
@@ -102,50 +108,56 @@ export function DayPanel({
                 />
               </li>
             ) : (
-              <li
-                key={event.id}
-                className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3 ${
-                  index > 0 ? 'ps-rule' : ''
-                }`}
-              >
+              <li key={event.id} className={`flex gap-3 py-3 ${index > 0 ? 'ps-rule' : ''}`}>
                 {/* Ширины под «19:30» не хватает на «весь день», и он переносился
                     на две строки. Колонка считается по длинному из двух. */}
-                <span className="ps-label w-20 shrink-0 tabular-nums">
+                <span className="ps-label w-20 shrink-0 pt-1 tabular-nums">
                   {event.allDay ? t('allDay') : clock.format(new Date(event.startsAt))}
                 </span>
 
-                <span className="min-w-0 flex-1">
-                  <span className="block text-base leading-snug text-ink">{event.title}</span>
-                  {event.location || event.description || event.station ? (
-                    <span className="mt-0.5 block text-sm leading-snug text-ink-muted">
-                      {[event.location, event.station?.name, event.description].filter(Boolean).join(' · ')}
-                    </span>
-                  ) : null}
-                  {/* Без часа успевать не к чему: «весь день» — это не поезд. */}
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  {/* Событие со станцией и часом — само ссылка на «как доехать»:
+                      отдельная кнопка под ним была лишним шагом (решение NellleT,
+                      11 декабря 2026). Без станции — просто текст. */}
                   {event.station && !event.allDay ? (
-                    <LeaveBy eventId={event.id} startsAt={event.startsAt} endsAt={event.endsAt} />
-                  ) : null}
-                </span>
-
-                <span className="ps-label shrink-0">
-                  <span className="normal-case">{event.author}</span>
-                </span>
-
-                {canEdit ? (
-                  <span className="flex shrink-0 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAdding(false);
-                        setEditing(event);
-                      }}
-                      className="ps-label text-ink-faint transition-colors hover:text-ink"
+                    <Link
+                      href={`/trains?event=${encodeURIComponent(event.id)}`}
+                      aria-label={t('openTrip', { title: event.title })}
+                      className="group -mx-2 -my-1 flex items-start gap-2 rounded px-2 py-1 transition-colors hover:bg-sunk focus-visible:bg-sunk"
                     >
-                      {t('edit')}
-                    </button>
-                    <RemoveButton id={event.id} label={t('remove')} />
-                  </span>
-                ) : null}
+                      <Body event={event} />
+                      <ChevronIcon className="mt-1 h-4 w-4 text-ink-faint transition-colors group-hover:text-ink" />
+                    </Link>
+                  ) : (
+                    <div className="flex items-start gap-2">
+                      <Body event={event} />
+                    </div>
+                  )}
+
+                  {/* Автор и действия — одной строкой и по одной линии: раньше
+                      «убрать» сидело в своей форме с другой высотой строки и
+                      стояло ниже «изменить». */}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="ps-label normal-case">{event.author}</span>
+                    {canEdit ? (
+                      // Обе кнопки — одной группой справа: по отдельности
+                      // «убрать» на телефоне уезжало на следующую строку.
+                      <span className="ms-auto flex shrink-0 items-center gap-4">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdding(false);
+                            setEditing(event);
+                          }}
+                          className={ACTION}
+                        >
+                          {t('edit')}
+                        </button>
+                        <RemoveButton id={event.id} label={t('remove')} />
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
               </li>
             )
           )}
@@ -159,13 +171,41 @@ export function DayPanel({
   );
 }
 
+/** «изменить» и «убрать» — одна и та же кнопка по виду, иначе они разъезжаются. */
+const ACTION = 'ps-label leading-none text-ink-faint transition-colors hover:text-ink';
+
+/** Значок, название, место и станция, «когда выезжать» — содержимое строки события. */
+function Body({ event }: { event: DayEvent }) {
+  return (
+    <>
+      {event.icon ? (
+        <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-rule text-ink">
+          <EventIcon name={event.icon} className="h-4 w-4" />
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className="block text-base leading-snug text-ink">{event.title}</span>
+        {event.location || event.description || event.station ? (
+          <span className="mt-0.5 block text-sm leading-snug text-ink-muted">
+            {[event.location, event.station?.name, event.description].filter(Boolean).join(' · ')}
+          </span>
+        ) : null}
+        {/* Без часа успевать не к чему: «весь день» — это не поезд. */}
+        {event.station && !event.allDay ? (
+          <LeaveBy eventId={event.id} startsAt={event.startsAt} endsAt={event.endsAt} />
+        ) : null}
+      </span>
+    </>
+  );
+}
+
 function RemoveButton({ id, label }: { id: string; label: string }) {
   const [state, action] = useActionState<CalendarState, FormData>(deleteEvent, {});
 
   return (
-    <form action={action} className="inline">
+    <form action={action} className="flex items-center">
       <input type="hidden" name="id" value={id} />
-      <Submit label={label} className="ps-label text-ink-faint transition-colors hover:text-ink" />
+      <Submit label={label} className={ACTION} />
       {state.error ? <span className="sr-only">{state.error}</span> : null}
     </form>
   );
@@ -243,6 +283,8 @@ function EventForm({
           className="w-full rounded border-2 border-rule bg-canvas px-3 py-2.5 text-base text-ink outline-none transition-colors focus:border-ink"
         />
       </Field>
+
+      <IconPicker value={event?.icon ?? null} />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <DayField name="day" label={t('when')} value={event ? isoDay(event.startsAt) : day} />
@@ -327,6 +369,46 @@ function EventForm({
         </p>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * Выбор значка: ряд кружков под названием, повторное нажатие снимает выбор.
+ *
+ * Не под «подробнее»: значок — то, что видно в сетке, и прятать его выбор за
+ * лишнее нажатие значит, что им не будут пользоваться. Наружу едет ключ из
+ * закрытого набора скрытым полем; сервер всё равно проверяет его по списку.
+ */
+function IconPicker({ value }: { value: EventIconKey | null }) {
+  const t = useTranslations('calendar');
+  const [icon, setIcon] = useState<EventIconKey | null>(value);
+
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="ps-label mb-1">{t('icon')}</legend>
+      <input type="hidden" name="icon" value={icon ?? ''} />
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('icon')}>
+        {EVENT_ICONS.map((key) => {
+          const on = icon === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={t(`icons.${key}`)}
+              title={t(`icons.${key}`)}
+              onClick={() => setIcon(on ? null : key)}
+              className={`grid h-10 w-10 place-items-center rounded-full border-2 transition-colors ps-press ${
+                on ? 'border-ink bg-ink text-canvas' : 'border-rule text-ink-muted hover:bg-sunk hover:text-ink'
+              }`}
+            >
+              <EventIcon name={key} className="h-[1.125rem] w-[1.125rem]" />
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

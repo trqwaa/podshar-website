@@ -8,6 +8,7 @@ import { useRouter } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import { SCALES, yearGrids, type Scale } from '@/lib/calendar/scales';
 import { DayPanel, type DayEvent } from './DayPanel';
+import { EventIcon } from './EventIcon';
 import { TimeGrid } from './TimeGrid';
 
 const ZONE = 'Europe/Zurich';
@@ -276,9 +277,10 @@ function DaysGrid({
                 {events.slice(0, inCell).map((event) => (
                   <span
                     key={event.id}
-                    className="truncate rounded-sm bg-reactor/10 px-1 text-[0.6875rem] leading-tight text-ink"
+                    className="flex min-w-0 items-center gap-0.5 rounded-sm bg-reactor/10 px-1 text-[0.6875rem] leading-tight text-ink"
                   >
-                    {event.title}
+                    {event.icon ? <EventIcon name={event.icon} className="h-2.5 w-2.5" /> : null}
+                    <span className="truncate">{event.title}</span>
                   </span>
                 ))}
                 {events.length > inCell ? (

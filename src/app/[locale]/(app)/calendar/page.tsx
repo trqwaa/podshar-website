@@ -6,7 +6,7 @@ import { readSession } from '@/lib/auth/session';
 import { rangeEvents } from '@/lib/calendar/events';
 import { dayKey, isScale, visibleDays } from '@/lib/calendar/scales';
 import { resolveLocale } from '@/lib/locale';
-import { eventStops } from '@/lib/travel/event-stop';
+import { eventExtras } from '@/lib/calendar/extras';
 
 export async function generateMetadata({
   params
@@ -49,9 +49,9 @@ export default async function CalendarPage({
 
   const days = visibleDays(scale, anchor);
   const [found, session] = await Promise.all([rangeEvents(days), readSession()]);
-  // Станции событий лежат отдельно (`travel/event-stop.ts`) — один запрос на
-  // весь видимый отрезок, без похода в SBB: имя уже записано рядом с номером.
-  const stops = await eventStops([...new Set(Object.values(found).flatMap((list) => list.map((e) => e.id)))]);
+  // Станция и значок событий лежат отдельно (`calendar/extras.ts`) — один
+  // запрос на весь видимый отрезок, без похода в SBB: имя записано рядом с номером.
+  const extras = await eventExtras([...new Set(Object.values(found).flatMap((list) => list.map((e) => e.id)))]);
 
   // Даты не переживают дорогу в клиентский компонент как объекты — только как
   // строки. ISO выбран потому, что из него собирается ровно тот же момент, а
@@ -67,7 +67,8 @@ export default async function CalendarPage({
       endsAt: event.endsAt?.toISOString() ?? null,
       allDay: event.allDay,
       author: event.author,
-      station: stops[event.id] ?? null
+      station: extras[event.id]?.station ?? null,
+      icon: extras[event.id]?.icon ?? null
     }));
   }
 

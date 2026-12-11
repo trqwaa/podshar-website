@@ -6,7 +6,7 @@ import { rangeEvents, zurichAt } from '@/lib/calendar/events';
 import { ZONE, dayKey, shiftDay, visibleDays } from '@/lib/calendar/scales';
 import { journeys } from '@/lib/sbb';
 import { boardNotes } from '@/lib/todos/board';
-import { eventStops } from '@/lib/travel/event-stop';
+import { eventExtras } from '@/lib/calendar/extras';
 import { lastTrain, race, serviceNight } from '@/lib/travel/plan';
 import { resolvePlace, type Member, type Resolved } from '@/lib/travel/resolve';
 import { everyone } from '@/lib/travel/saved';
@@ -277,9 +277,9 @@ async function readCalendar(when: string): Promise<string> {
     }
   }
 
-  const stops = await eventStops([...seen.keys()]);
+  const extras = await eventExtras([...seen.keys()]);
   const rows = [...seen.values()].map(({ first, last, event }) =>
-    eventLine(first === last ? first : `${first}…${last}`, event, stops[event.id]?.name ?? null)
+    eventLine(first === last ? first : `${first}…${last}`, event, extras[event.id]?.station?.name ?? null)
   );
 
   const range = days.length === 1 ? days[0] : `${days[0]} … ${days[days.length - 1]}`;

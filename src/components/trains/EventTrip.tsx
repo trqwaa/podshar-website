@@ -1,11 +1,14 @@
 import { getTranslations } from 'next-intl/server';
 
+import { EventIcon } from '@/components/calendar/EventIcon';
+import { ChevronIcon } from '@/components/Icons';
 import { Link } from '@/i18n/routing';
 import type { Locale } from '@/i18n/routing';
 import { lastTrain, race, serviceNight, type LastTrain } from '@/lib/travel/plan';
 import { everyone } from '@/lib/travel/saved';
 import type { TripEvent } from '@/lib/travel/trip';
 import type { Journey, Station } from '@/lib/types';
+import { TripButton } from './TripSheet';
 
 /**
  * Событие на странице поездов: когда выезжать, кто первый, последний домой.
@@ -46,7 +49,10 @@ export async function EventCard({
     <section className="block-card animate-rise-in flex flex-col gap-3 px-5 py-4 [animation-delay:40ms] sm:px-6">
       <div className="flex flex-col gap-1">
         <p className="ps-label text-ink-faint">{t('label')}</p>
-        <p className="text-lg font-medium leading-tight text-ink">{event.title}</p>
+        <p className="flex items-center gap-2 text-lg font-medium leading-tight text-ink">
+          {event.icon ? <EventIcon name={event.icon} className="h-5 w-5" /> : null}
+          {event.title}
+        </p>
         <p className="text-sm text-ink-muted">
           {[event.allDay ? when : `${when}, ${clockFor(locale).format(event.startsAt)}`, event.location, event.station?.name]
             .filter(Boolean)
@@ -91,7 +97,7 @@ export async function EventRace({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-base font-medium text-ink">
+      <div className="text-base font-medium text-ink">
         {!me || me.state === 'noStation' ? (
           <Link href="/trains?view=board#station" className="underline underline-offset-4">
             {t('noHome')}
@@ -101,19 +107,23 @@ export async function EventRace({
         ) : me.state === 'failed' ? (
           t('failed')
         ) : me.journey ? (
-          <>
-            {t(started ? 'leaveNow' : 'leaveAt', { time: clock.format(me.journey.departs) })}
-            <span className="font-normal text-ink-muted">
-              {' · '}
-              {details(me.journey, t)}
-              {' · '}
-              {t('arrive', { time: clock.format(me.journey.arrives) })}
+          // Нажал — весь путь окном: пересадки, пути, опоздания.
+          <TripButton journey={me.journey} label={t('openPath')} className={OPEN}>
+            <span className="min-w-0 flex-1">
+              {t(started ? 'leaveNow' : 'leaveAt', { time: clock.format(me.journey.departs) })}
+              <span className="font-normal text-ink-muted">
+                {' · '}
+                {details(me.journey, t)}
+                {' · '}
+                {t('arrive', { time: clock.format(me.journey.arrives) })}
+              </span>
             </span>
-          </>
+            <ChevronIcon className="mt-1 h-4 w-4 text-ink-faint" />
+          </TripButton>
         ) : (
           t('none')
         )}
-      </p>
+      </div>
 
       <div className="flex flex-col gap-2 border-t border-rule-soft pt-3">
         <p className="ps-label">{started ? t('raceNow') : t('raceTitle')}</p>
@@ -125,40 +135,62 @@ export async function EventRace({
                 : null;
             const name = runner.id === viewerId ? t('you', { name: runner.name }) : runner.name;
             return (
-              <li
-                key={runner.id}
-                className={`flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 ${index > 0 ? 'border-t border-rule-soft' : ''}`}
-              >
-                <span className="min-w-0 flex-1 truncate text-base text-ink">{name}</span>
-                {runner.journey && behind !== null ? (
-                  <span className="ps-label shrink-0 tabular-nums text-ink-faint">
-                    {behind === 0 ? t('first') : t('behind', { min: behind })}
-                  </span>
-                ) : runner.state === 'there' ? (
-                  <span className="ps-label shrink-0 text-ink-faint">{t('first')}</span>
-                ) : null}
-                {/* Время — второй строкой: на телефоне имя, два часа и отметка
-                    в одну строку не влезали, и имя резалось до «тест · кач…». */}
-                <span className="basis-full text-sm tabular-nums text-ink-muted">
-                  {runner.journey
-                    ? `${t('leaves', { time: clock.format(runner.journey.departs) })} · ${details(runner.journey, t)} · ${t(
+              <li key={runner.id} className={index > 0 ? 'border-t border-rule-soft' : ''}>
+                {runner.journey ? (
+                  <TripButton
+                    journey={runner.journey}
+                    // Только имя: «тест · соня: Winterthur → …» в заголовок окна
+                    // на телефоне не влезало. Откуда и куда видно на нитке.
+                    title={runner.name}
+                    label={t('openPathOf', { name: runner.name })}
+                    className={`${OPEN} py-2`}
+                  >
+                    <Runner name={name} mark={behind === 0 ? t('first') : t('behind', { min: behind ?? 0 })}>
+                      {`${t('leaves', { time: clock.format(runner.journey.departs) })} · ${details(runner.journey, t)} · ${t(
                         'arrive',
                         { time: clock.format(runner.journey.arrives) }
-                      )}`
-                    : runner.state === 'there'
-                      ? t('livesThere')
-                      : runner.state === 'noStation'
-                        ? t('noStation')
-                        : runner.state === 'failed'
-                          ? t('failed')
-                          : t('none')}
-                </span>
+                      )}`}
+                    </Runner>
+                    <ChevronIcon className="mt-1 h-4 w-4 text-ink-faint" />
+                  </TripButton>
+                ) : (
+                  <div className="flex py-2">
+                    <Runner name={name} mark={runner.state === 'there' ? t('first') : null}>
+                      {runner.state === 'there'
+                        ? t('livesThere')
+                        : runner.state === 'noStation'
+                          ? t('noStation')
+                          : runner.state === 'failed'
+                            ? t('failed')
+                            : t('none')}
+                    </Runner>
+                  </div>
+                )}
               </li>
             );
           })}
         </ol>
       </div>
     </div>
+  );
+}
+
+/** Строка, которая открывает полный путь: на всю ширину, с уголком справа. */
+const OPEN =
+  'flex w-full items-start gap-2 rounded text-start transition-colors hover:bg-sunk focus-visible:bg-sunk -mx-1 px-1';
+
+/**
+ * Строка гонки: имя и отметка («первый», «+4 мин») сверху, время — второй
+ * строкой. На телефоне имя, два часа и отметка в одну строку не влезали, и
+ * имя резалось до «тест · кач…».
+ */
+function Runner({ name, mark, children }: { name: string; mark: string | null; children: React.ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <span className="min-w-0 flex-1 truncate text-base text-ink">{name}</span>
+      {mark ? <span className="ps-label shrink-0 tabular-nums text-ink-faint">{mark}</span> : null}
+      <span className="basis-full text-sm tabular-nums text-ink-muted">{children}</span>
+    </span>
   );
 }
 
@@ -188,10 +220,16 @@ export async function LastHome({
     return <p className="text-sm text-ink-muted">{t('lastFailed')}</p>;
   }
 
+  if (!last) return <p className="border-t border-rule-soft pt-3 text-sm text-ink-muted">{t('lastNone')}</p>;
   return (
-    <p className="border-t border-rule-soft pt-3 text-sm text-ink-muted">
-      {last ? lastText(last, t, clockFor(locale), last.allNight ? 'lastHomeAllNight' : 'lastHome') : t('lastNone')}
-    </p>
+    <div className="border-t border-rule-soft pt-3 text-sm text-ink-muted">
+      <TripButton journey={last.journey} label={t('openPath')} className={OPEN}>
+        <span className="min-w-0 flex-1">
+          {lastText(last, t, clockFor(locale), last.allNight ? 'lastHomeAllNight' : 'lastHome')}
+        </span>
+        <ChevronIcon className="mt-0.5 h-4 w-4 text-ink-faint" />
+      </TripButton>
+    </div>
   );
 }
 
@@ -232,7 +270,8 @@ export async function LastLine({
   const gone = today && last.journey.departs + last.journey.delay * 60_000 < Date.now();
 
   return (
-    <p className="px-1 text-sm text-ink-muted">
+    <TripButton journey={last.journey} label={t('openPath')} className={`${OPEN} text-sm text-ink-muted`}>
+      <span className="min-w-0 flex-1">
       {gone
         ? t('lastGone', { time: clock.format(last.journey.departs) })
         : last.allNight
@@ -240,7 +279,9 @@ export async function LastLine({
           : today
             ? lastText(last, t, clock, 'lastToday')
             : lastText(last, t, clock, 'lastOn', { day })}
-    </p>
+      </span>
+      <ChevronIcon className="mt-0.5 h-4 w-4 text-ink-faint" />
+    </TripButton>
   );
 }
 

@@ -6,6 +6,7 @@ import { useLocale } from 'next-intl';
 import { ZONE } from '@/lib/calendar/scales';
 import type { Locale } from '@/i18n/routing';
 import type { DayEvent } from './DayPanel';
+import { EventIcon } from './EventIcon';
 
 /** Высота часа в пикселях. Ниже — события в полчаса перестают читаться. */
 const HOUR = 48;
@@ -192,6 +193,7 @@ export function TimeGrid({
                   key={event.id}
                   className="truncate rounded-sm bg-reactor/10 px-1 text-[0.6875rem] leading-tight text-ink"
                 >
+                  {event.icon ? <EventIcon name={event.icon} className="me-0.5 inline h-2.5 w-2.5 align-[-1px]" /> : null}
                   {event.title}
                 </span>
               ))}
@@ -245,7 +247,10 @@ export function TimeGrid({
                     width: `${(1 / columns) * 100}%`
                   }}
                 >
-                  <span className="block truncate font-medium">{event.title}</span>
+                  <span className="flex min-w-0 items-center gap-0.5 font-medium">
+                    {event.icon ? <EventIcon name={event.icon} className="h-3 w-3" /> : null}
+                    <span className="truncate">{event.title}</span>
+                  </span>
                   <span className="block truncate text-ink-muted">
                     {clock.format(new Date(event.startsAt))}
                   </span>

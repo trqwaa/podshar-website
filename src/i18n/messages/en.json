@@ -442,7 +442,16 @@
       "lastToday": "last one tonight: {from} → {to}",
       "lastOn": "last one on {day}: {from} → {to}",
       "lastAllNight": "night lines run till morning tonight. last before morning: {from} → {to}",
-      "lastGone": "the last one tonight already left, at {time}"
+      "lastGone": "the last one tonight already left, at {time}",
+      "openPath": "Open the full route",
+      "openPathOf": "Open the full route: {name}"
+    },
+    "sheet": {
+      "late": "running up to +{min} min late",
+      "onTime": "all on time",
+      "missed": "the change is at risk — you may miss it",
+      "platforms": "pl. {from} → pl. {to}",
+      "tight": "tight"
     }
   },
   "games": {
@@ -507,7 +516,25 @@
     "moreFields": "more",
     "noDate": "pick a date",
     "clear": "Clear the date",
-    "station": "station"
+    "station": "station",
+    "icon": "icon",
+    "openTrip": "Open how to get there: {title}",
+    "icons": {
+      "cinema": "cinema",
+      "gym": "gym",
+      "climbing": "climbing",
+      "burger": "diner",
+      "fries": "mcdonald's",
+      "kebab": "kebab",
+      "pizza": "pizza",
+      "coffee": "coffee",
+      "music": "concert",
+      "cake": "birthday",
+      "ball": "sport",
+      "games": "games",
+      "study": "study",
+      "trip": "trip"
+    }
   },
   "todos": {
     "title": "tasks",
@@ -621,7 +648,7 @@
       "now": "the red line across the day is now. day and week only; a month has no hours to put it on",
       "day": "the day you picked, under the grid. what is on it, at what time, and who put it there",
       "add": "the add button. a name and a day, the rest if you feel like it. the date picker is ours, not the browser's",
-      "station": "a station on the event, under \"more\". with it the event shows when to leave"
+      "station": "a station on the event, under \"more\". with it the event shows when to leave, and tapping the event opens trains. the icon lives there too — cinema, gym, mcdonald's and the rest"
     },
     "profile": {
       "here": "your profile. name, handle, email, birthday, dota, brawl, password, mark",

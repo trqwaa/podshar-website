@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { readSession } from '@/lib/auth/session';
 import { zurichAt, zurichMidnight } from '@/lib/calendar/events';
-import { checkStop, eventStopKey, putEventStop } from '@/lib/travel/event-stop';
+import { checkStop, eventExtra, eventExtraKey, putEventExtra } from '@/lib/calendar/extras';
+import { isEventIcon } from '@/lib/calendar/icons';
 
 /**
  * Всё, что страница календаря умеет менять.
@@ -41,16 +42,19 @@ const Event = z
     endTime: z.string().trim().optional(),
     location: z.string().trim().max(120).optional(),
     /**
-     * Номер станции, к которой ехать (`travel/event-stop.ts`). Нет поля вовсе —
+     * Номер станции, к которой ехать (`calendar/extras.ts`). Нет поля вовсе —
      * форма была свёрнута, станцию не трогаем; пустое — станцию убрали.
      */
     stop: z.string().trim().optional(),
+    /** Значок из закрытого набора (`calendar/icons.ts`); пустое — без значка. */
+    icon: z.string().trim().optional(),
     description: z.string().trim().max(1000).optional()
   })
   .refine((v) => !v.time || CLOCK.test(v.time), { message: 'badTime', path: ['time'] })
   .refine((v) => !v.endTime || CLOCK.test(v.endTime), { message: 'badTime', path: ['endTime'] })
   .refine((v) => !v.endDay || DAY.test(v.endDay), { message: 'badDay', path: ['endDay'] })
-  .refine((v) => !v.stop || /^\d{3,12}$/.test(v.stop), { message: 'stopBad', path: ['stop'] });
+  .refine((v) => !v.stop || /^\d{3,12}$/.test(v.stop), { message: 'stopBad', path: ['stop'] })
+  .refine((v) => !v.icon || isEventIcon(v.icon), { message: 'invalid', path: ['icon'] });
 
 /**
  * Момент по цюрихским суткам и настенному времени. `18:30` — это 18:30 в Цюрихе,
@@ -79,7 +83,7 @@ export async function saveEvent(
     return { error: parsed.error.issues[0]?.message ?? 'invalid' };
   }
 
-  const { id, title, day, endDay, time, endTime, location, description, stop } = parsed.data;
+  const { id, title, day, endDay, time, endTime, location, description, stop, icon } = parsed.data;
 
   const startsAt = moment(day, time);
   // Конец есть, только если его указали. Событие без конца — это точка на оси,
@@ -115,13 +119,22 @@ export async function saveEvent(
     // открыта, и падать с пятисоткой на этом незачем.
     const changed = await prisma.calendarEvent.updateMany({ where: { id }, data });
     if (changed.count === 0) return { error: 'gone' };
-    if (stop !== undefined) await putEventStop(id, station, startsAt);
+    // Не пришло поле — оставляем, что было: свёрнутая форма не стирает станцию.
+    const before = await eventExtra(id);
+    await putEventExtra(
+      id,
+      {
+        station: stop === undefined ? before.station : station,
+        icon: icon === undefined ? before.icon : isEventIcon(icon) ? icon : null
+      },
+      startsAt
+    );
   } else {
     const created = await prisma.calendarEvent.create({
       data: { ...data, createdById: session.userId },
       select: { id: true }
     });
-    if (station) await putEventStop(created.id, station, startsAt);
+    await putEventExtra(created.id, { station, icon: isEventIcon(icon) ? icon : null }, startsAt);
   }
 
   revalidatePath('/calendar');
@@ -139,10 +152,10 @@ export async function deleteEvent(
   const id = z.string().trim().min(1).max(40).safeParse(formData.get('id'));
   if (!id.success) return { error: 'invalid' };
 
-  // Станция события живёт рядом, в `countdowns`, — уходит вместе с ним.
+  // Станция и значок события живут рядом, в `countdowns`, — уходят вместе с ним.
   await prisma.$transaction([
     prisma.calendarEvent.deleteMany({ where: { id: id.data } }),
-    prisma.countdown.deleteMany({ where: { key: eventStopKey(id.data) } })
+    prisma.countdown.deleteMany({ where: { key: eventExtraKey(id.data) } })
   ]);
 
   revalidatePath('/calendar');

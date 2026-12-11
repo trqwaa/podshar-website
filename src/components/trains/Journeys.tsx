@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { Modal } from '@/components/Modal';
 import type { Journey } from '@/lib/types';
+import { FullPath } from './TripSheet';
 
 /**
  * Найденные поездки: список слева, расписанный путь справа.
@@ -158,7 +159,7 @@ export function Journeys({ list, serverNow }: { list: Journey[]; serverNow: numb
               {clock.format(shown.departs)} → {clock.format(shown.arrives)}, {ride(shown.minutes)}
             </p>
             <div className="mt-4 border-t border-rule-soft pt-4">
-              <Thread journey={shown} clock={clock} />
+              <FullPath journey={shown} />
             </div>
           </aside>
         ) : null}
@@ -178,7 +179,7 @@ export function Journeys({ list, serverNow }: { list: Journey[]; serverNow: numb
             close={t('close')}
             onClose={() => setChosen(null)}
           >
-            <Thread journey={shown} clock={clock} />
+            <FullPath journey={shown} />
           </Modal>
         ) : null}
       </AnimatePresence>
@@ -224,97 +225,4 @@ function Pip({ solid = false }: { solid?: boolean }) {
 
 function Wire() {
   return <span className="h-0.5 min-w-0 flex-1 bg-rule" />;
-}
-
-/**
- * Нитка маршрута: точки станций, линия поезда между ними, разрывы на пересадках.
- *
- * Рисуется рамками и заливками, без теней — как и всё остальное на сайте.
- * Левая колонка фиксированной ширины держит вертикаль: без неё точки
- * разъезжаются, когда у станций разной длины названия.
- */
-function Thread({ journey, clock }: { journey: Journey; clock: Intl.DateTimeFormat }) {
-  const t = useTranslations('trains');
-
-  return (
-    <ol className="flex flex-col">
-      {journey.legs.map((leg, index) => {
-        const next = journey.legs[index + 1];
-        // Сколько стоять на пересадке: от прибытия этого поезда до отправления
-        // следующего. Это то число, из-за которого бегут по перрону.
-        const wait = next ? Math.round((next.departs - leg.arrives) / 60_000) : 0;
-
-        return (
-          <li key={`${leg.line}-${index}`} className="flex flex-col">
-            <Stop time={clock.format(leg.departs)} name={leg.from} platform={leg.platform} first />
-
-            <div className="flex gap-4">
-              <Rail solid />
-              <div className="flex flex-wrap items-center gap-2 py-3">
-                <Badge>{leg.line}</Badge>
-                {leg.head ? (
-                  <span className="text-sm text-ink-muted">{t('towards', { head: leg.head })}</span>
-                ) : null}
-                {leg.delay > 0 ? (
-                  <span className="text-sm font-medium text-loss">{t('delay', { min: leg.delay })}</span>
-                ) : null}
-              </div>
-            </div>
-
-            <Stop time={clock.format(leg.arrives)} name={leg.to} platform={null} />
-
-            {next ? (
-              <div className="flex gap-4">
-                <Rail />
-                <p className="py-3 text-sm text-ink-faint">{t('wait', { min: Math.max(0, wait) })}</p>
-              </div>
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** Станция на нитке: точка, время, название. */
-function Stop({
-  time,
-  name,
-  platform,
-  first = false
-}: {
-  time: string;
-  name: string;
-  platform: string | null;
-  first?: boolean;
-}) {
-  const t = useTranslations('trains');
-
-  return (
-    <div className="flex items-center gap-4">
-      <span className="flex w-3 shrink-0 justify-center" aria-hidden="true">
-        <span
-          className={`block h-3 w-3 rounded-full border-2 border-ink ${first ? 'bg-ink' : 'bg-canvas'}`}
-        />
-      </span>
-      <span className="flex flex-wrap items-baseline gap-x-3">
-        <span className="text-base font-medium tabular-nums text-ink">{time}</span>
-        <span className="text-base text-ink">{name}</span>
-        {platform ? (
-          <span className="text-sm text-ink-faint">{t('platform', { platform })}</span>
-        ) : null}
-      </span>
-    </div>
-  );
-}
-
-/** Отрезок вертикали слева: сплошной под поездом, пунктирный на пересадке. */
-function Rail({ solid = false }: { solid?: boolean }) {
-  return (
-    <span className="flex w-3 shrink-0 justify-center" aria-hidden="true">
-      <span
-        className={`w-0.5 ${solid ? 'bg-ink' : 'border-l-2 border-dashed border-rule bg-transparent'}`}
-      />
-    </span>
-  );
 }

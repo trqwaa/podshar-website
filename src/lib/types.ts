@@ -143,6 +143,10 @@ export type Leg = {
   arrives: number;
   platform: string | null;
   delay: number;
+  /** Путь, на который приходит. Нужен на пересадке: «с 3-го на 7-й». */
+  arrivalPlatform: string | null;
+  /** Опоздание на прибытии, минуты. Им пересадка «впритык» и считается. */
+  arrivalDelay: number;
 };
 
 /** Один вариант доехать: от первого поезда до последнего. */

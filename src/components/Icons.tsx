@@ -167,6 +167,15 @@ export function GamepadIcon(props: IconProps) {
   );
 }
 
+/** Уголок вправо — «там дальше подробнее». */
+export function ChevronIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="m6 3.5 4.5 4.5L6 12.5" />
+    </Frame>
+  );
+}
+
 /** Гантель — зал. */
 export function DumbbellIcon(props: IconProps) {
   return (

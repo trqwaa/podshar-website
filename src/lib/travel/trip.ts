@@ -3,7 +3,8 @@ import 'server-only';
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
 import type { Station } from '@/lib/types';
-import { eventStop, eventStops } from './event-stop';
+import { eventExtra, eventExtras } from '@/lib/calendar/extras';
+import type { EventIconKey } from '@/lib/calendar/icons';
 
 /**
  * Событие календаря глазами поездов: когда, куда и к какой станции.
@@ -21,6 +22,7 @@ export type TripEvent = {
   endsAt: Date | null;
   allDay: boolean;
   station: Station | null;
+  icon: EventIconKey | null;
 };
 
 const SELECT = { id: true, title: true, location: true, startsAt: true, endsAt: true, allDay: true } as const;
@@ -29,7 +31,7 @@ export async function tripEvent(id: string): Promise<TripEvent | null> {
   if (!authConfigured() || !/^[\w-]{1,40}$/.test(id)) return null;
   const row = await prisma.calendarEvent.findUnique({ where: { id }, select: SELECT });
   if (!row) return null;
-  return { ...row, station: await eventStop(row.id) };
+  return { ...row, ...(await eventExtra(row.id)) };
 }
 
 /** Сколько дней вперёд мопс ищет событие по названию. */
@@ -63,16 +65,16 @@ export async function upcomingTrips(words: string, now = Date.now()): Promise<Tr
     select: SELECT
   });
 
-  const stops = await eventStops(rows.map((row) => row.id));
+  const extras = await eventExtras(rows.map((row) => row.id));
   const wanted = fold(words).split(/\s+/).filter((w) => w.length >= 2);
 
   return rows
-    .filter((row) => stops[row.id])
+    .filter((row) => extras[row.id]?.station)
     .filter((row) => {
       // Ещё идёт или ещё не началось: закончившееся вчера вечером не годится.
       const end = row.endsAt ?? new Date(row.startsAt.getTime() + RUNNING_MS);
       return end.getTime() > now;
     })
     .filter((row) => wanted.every((w) => fold(`${row.title} ${row.location ?? ''}`).includes(w)))
-    .map((row) => ({ ...row, station: stops[row.id] }));
+    .map((row) => ({ ...row, ...extras[row.id] }));
 }

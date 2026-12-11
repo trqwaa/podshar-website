@@ -442,7 +442,16 @@
       "lastToday": "letzter heute: {from} → {to}",
       "lastOn": "letzter am {day}: {from} → {to}",
       "lastAllNight": "heute nacht fahren nachtlinien bis morgens. letzter vor dem morgen: {from} → {to}",
-      "lastGone": "der letzte heute ist schon weg, um {time}"
+      "lastGone": "der letzte heute ist schon weg, um {time}",
+      "openPath": "Ganze Strecke öffnen",
+      "openPathOf": "Ganze Strecke öffnen: {name}"
+    },
+    "sheet": {
+      "late": "bis zu +{min} min verspätet",
+      "onTime": "alles pünktlich",
+      "missed": "umstieg wackelt — könnte knapp nicht reichen",
+      "platforms": "gleis {from} → gleis {to}",
+      "tight": "knapp"
     }
   },
   "games": {
@@ -507,7 +516,25 @@
     "moreFields": "mehr",
     "noDate": "datum wählen",
     "clear": "Datum entfernen",
-    "station": "station"
+    "station": "station",
+    "icon": "symbol",
+    "openTrip": "Öffnen, wie man hinkommt: {title}",
+    "icons": {
+      "cinema": "kino",
+      "gym": "gym",
+      "climbing": "kletterhalle",
+      "burger": "imbiss",
+      "fries": "mcdonald's",
+      "kebab": "döner",
+      "pizza": "pizza",
+      "coffee": "kaffee",
+      "music": "konzert",
+      "cake": "geburtstag",
+      "ball": "sport",
+      "games": "games",
+      "study": "schule",
+      "trip": "ausflug"
+    }
   },
   "todos": {
     "title": "aufgaben",
@@ -621,7 +648,7 @@
       "now": "die rote linie quer durch den tag ist jetzt. nur in tag und woche, ein monat hat keine stunden",
       "day": "der gewählte tag unter dem raster. was drin ist, um wie viel uhr und wer es eingetragen hat",
       "add": "der hinzufügen-knopf. name und tag, der rest nach lust. das datumsfeld ist unseres, nicht das vom browser",
-      "station": "eine station am termin, unter «mehr». damit zeigt der termin, wann du los musst"
+      "station": "eine station am termin, unter «mehr». damit zeigt der termin, wann du los musst, und ein tipp auf den termin öffnet die züge. dort auch das symbol — kino, gym, mcdonald's und so"
     },
     "profile": {
       "here": "dein profil. name, handle, mail, geburtstag, dota, brawl, passwort, zeichen",

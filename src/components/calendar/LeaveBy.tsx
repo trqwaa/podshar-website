@@ -3,8 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
-import { Link } from '@/i18n/routing';
-
 type Answer =
   | { state: 'ok'; started: boolean; departs: number; arrives: number; delay: number; platform: string | null; line: string | null }
   | { state: 'noHome' | 'there' | 'none' | 'failed' | 'signedOut' };
@@ -14,8 +12,8 @@ type Answer =
  *
  * Спрашивается после монтирования, своим маршрутом (`/api/sbb/trip`): сетка
  * календаря не ждёт SBB. Пока ответа нет — тихое «спрашиваю», не ответили —
- * так и написано, и ссылка «как доехать» остаётся в любом случае: на
- * странице поездов есть всё остальное — кто первый и последний домой.
+ * так и написано. Ссылки здесь нет: всё событие целиком — ссылка на
+ * страницу поездов (`DayPanel`), где кто первый и последний домой.
  *
  * Прошедшие события не спрашиваются вовсе: «когда выезжать» на вчерашний
  * кинотеатр — потраченный запрос из тысячи в сутки. Проверка — после
@@ -73,12 +71,6 @@ export function LeaveBy({ eventId, startsAt, endsAt }: { eventId: string; starts
   return (
     <span className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-snug">
       {line}
-      <Link
-        href={`/trains?event=${encodeURIComponent(eventId)}`}
-        className="ps-label text-ink-faint underline-offset-4 transition-colors hover:text-ink hover:underline"
-      >
-        {t('howTo')}
-      </Link>
     </span>
   );
 }

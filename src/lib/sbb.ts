@@ -228,7 +228,9 @@ function legsOf(sections: unknown): Leg[] {
       departs,
       arrives,
       platform: text(dig(section, 'departure', 'platform')),
-      delay: late(dig(section, 'departure', 'delay'))
+      delay: late(dig(section, 'departure', 'delay')),
+      arrivalPlatform: text(dig(section, 'arrival', 'platform')),
+      arrivalDelay: late(dig(section, 'arrival', 'delay'))
     });
   }
 
