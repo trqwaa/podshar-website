@@ -26,10 +26,10 @@ import { voiceSendOf } from '@/lib/voice/pref';
  * The signed-in half of the site.
  *
  * Everything with a drawer, an assistant and a canvas lives under this layout,
- * and this is where access is actually decided. `middleware.ts` also redirects
- * a visitor with no cookie, but middleware runs in the Edge Runtime where
- * Prisma cannot load, so all it can check is that *a* cookie exists — it is a
- * shortcut that saves a render, not a gate.
+ * and this is where access is actually decided. `proxy.ts` (`middleware.ts`
+ * before Next 16) also redirects a visitor with no cookie, but all it checks
+ * is that *a* cookie exists — it runs before every request and asks no
+ * database. It is a shortcut that saves a render, not a gate.
  *
  * This is the gate: it asks the database whether the cookie names a live
  * session, and a forged or expired one gets no further than here.

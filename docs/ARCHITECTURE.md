@@ -15,7 +15,7 @@ Four processes, one database.
 
 | Process | Runtime | Responsibility |
 |---|---|---|
-| `web` | Next.js 15, App Router, Node | UI, auth, REST/Server Actions, ingest endpoints |
+| `web` | Next.js 16, App Router, Node | UI, auth, REST/Server Actions, ingest endpoints |
 | `realtime` | Node + `ws` | Authoritative loop for Tetris 3P, chess, Durak, poker; presence |
 | `workers` | Node + BullMQ | Polling the APIs we are allowed to poll, rollups, AI enrichment |
 | `scraper` | Python 3.12 + Playwright | Browser-driven collection: fashion, fragrance, real estate |
@@ -40,7 +40,7 @@ by Prisma alone.
 
 | Concern | Choice | Rationale |
 |---|---|---|
-| Framework | Next.js 15 (App Router) + React 19 | Server Components let stat-heavy pages render without shipping the fetching code |
+| Framework | Next.js 16 (App Router) + React 19 | Server Components let stat-heavy pages render without shipping the fetching code |
 | Language | TypeScript strict, Python 3.12 (scraper) | — |
 | Styling | Tailwind, tokens only (`canvas`/`ink`/`sand`/`clay`) | Palette lives in one file; no raw hex at call sites |
 | Data | PostgreSQL 16 + Prisma 6 | Relations here are genuinely relational; JSONB where payloads are provider-shaped |

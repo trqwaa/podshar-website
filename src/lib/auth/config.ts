@@ -1,8 +1,10 @@
 /**
  * Whether authentication can run at all, and what to do when it cannot.
  *
- * No imports on purpose: `middleware.ts` runs in the Edge Runtime and reads
- * this, so it must not pull in Prisma or anything that touches it.
+ * No imports on purpose: `proxy.ts` reads this before every request, so it
+ * must not pull in Prisma or anything that touches it. (Before Next 16 the
+ * proxy was `middleware.ts` in the Edge Runtime, where Prisma could not load
+ * at all; on Node it would load, and would cost a round trip on every page.)
  *
  * The distinction matters more than it looks. Early on the site had one rule —
  * "no DATABASE_URL, no checks" — so that it kept running before the database

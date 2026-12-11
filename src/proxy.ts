@@ -20,11 +20,16 @@ const PUBLIC = /^\/(login|join|reset)(\/|$)/;
 /**
  * Locale routing first, then a cheap access check.
  *
- * This is not the gate. Middleware runs in the Edge Runtime, where Prisma
- * cannot load at all, so the only thing it can ask is whether a session cookie
- * is present — not whether it names a live session. A forged cookie gets past
- * this file and is then turned away by `(app)/layout.tsx`, which does have a
- * database and does check.
+ * This is not the gate. It runs before every page, prefetches included, so a
+ * database lookup here would be a round trip on every navigation; the only
+ * thing it asks is whether a session cookie is present — not whether it names
+ * a live session. A forged cookie gets past this file and is then turned away
+ * by `(app)/layout.tsx`, which does ask the database.
+ *
+ * Until Next 16 this was `middleware.ts` and ran in the Edge Runtime, where
+ * Prisma could not load at all. Next 16 renamed the convention to `proxy` and
+ * runs it on Node. The rule did not change with the runtime: the cookie is a
+ * shortcut, the layout is the gate.
  *
  * What this buys is the redirect: without it a signed-out visitor renders the
  * whole shell and only then bounces, which is a wasted round trip and a flash
@@ -34,7 +39,7 @@ const PUBLIC = /^\/(login|join|reset)(\/|$)/;
  * locale there is no prefix in the path to match `PUBLIC` against, and if it
  * wants to redirect (a bare `/`, or an unknown locale) that redirect wins.
  */
-export default function middleware(request: NextRequest) {
+export default function proxy(request: NextRequest) {
   const response = handleI18n(request);
 
   // next-intl decided to redirect or rewrite the locale; let it, and check

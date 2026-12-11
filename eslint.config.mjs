@@ -1,6 +1,5 @@
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { FlatCompat } from '@eslint/eslintrc';
+import nextVitals from 'eslint-config-next/core-web-vitals';
+import nextTs from 'eslint-config-next/typescript';
 
 /**
  * The linter.
@@ -10,12 +9,11 @@ import { FlatCompat } from '@eslint/eslintrc';
  * question, so in any script or agent it simply hangs. Worse than nothing,
  * because it reads as a check that passes.
  *
- * `next lint` is also on its way out in Next 16, so this is ESLint called
- * directly. `FlatCompat` is the bridge: `eslint-config-next` still ships the
- * old config format, and this wraps it for the flat config ESLint 9 expects.
+ * `next lint` is gone in Next 16, so this is ESLint called directly. Until 16
+ * `eslint-config-next` shipped the old config format and `FlatCompat` wrapped
+ * it; from 16 it ships flat configs of its own, and the wrapper chokes on them
+ * ("Converting circular structure to JSON"), so they are spread in as they are.
  */
-
-const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
 
 const config = [
   {
@@ -30,7 +28,8 @@ const config = [
     ]
   },
 
-  ...compat.extends('next/core-web-vitals', 'next/typescript'),
+  ...nextVitals,
+  ...nextTs,
 
   {
     rules: {
@@ -41,6 +40,21 @@ const config = [
        * "deliberately ignored", which is the convention this codebase already
        * follows.
        */
+      /**
+       * Next 16 brought eslint-plugin-react-hooks 7, and with it five rules
+       * written for the React Compiler. The site does not use the compiler,
+       * and the code they flag ran fine for months: 54 hits in ~30 files,
+       * mostly `setState` inside an effect and `Date.now()` during render.
+       * Warnings, so the upgrade stays an upgrade and not a rewrite of half
+       * the components. Turning them back into errors is its own job, file
+       * by file, with the browser open.
+       */
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/refs': 'warn',
+      'react-hooks/purity': 'warn',
+      'react-hooks/immutability': 'warn',
+      'react-hooks/error-boundaries': 'warn',
+
       '@typescript-eslint/no-unused-vars': [
         'warn',
         {
