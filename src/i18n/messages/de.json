@@ -535,8 +535,7 @@
     "home": "startseite",
     "profile": "profil",
     "patches": "patches",
-    "trains": "züge",
-    "loading": "Seite wird geladen"
+    "trains": "züge"
   },
   "assistant": {
     "name": "Podshar",
@@ -1757,8 +1756,7 @@
     },
     "imports": {
       "title": "importe aus anderen apps"
-    },
-    "loading": "Seite wird geladen"
+    }
   },
   "connections": {
     "title": "verbindungen",

@@ -535,8 +535,7 @@
     "home": "home",
     "profile": "profile",
     "patches": "patches",
-    "trains": "trains",
-    "loading": "Loading the page"
+    "trains": "trains"
   },
   "assistant": {
     "name": "Podshar",
@@ -1757,8 +1756,7 @@
     },
     "imports": {
       "title": "imports from other apps"
-    },
-    "loading": "Loading the page"
+    }
   },
   "connections": {
     "title": "connections",

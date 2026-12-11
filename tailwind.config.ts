@@ -129,12 +129,6 @@ const config: Config = {
           from: { opacity: '0', transform: 'translateY(10px)' },
           to: { opacity: '1', transform: 'translateY(0)' }
         },
-        // Скелет загрузки (`PageSkeleton`): прозрачный первые 150 мс, чтобы
-        // быстрый переход не мигал серыми плашками.
-        'fade-in': {
-          from: { opacity: '0' },
-          to: { opacity: '1' }
-        },
         // The reactor's idle breath. Scale only — the opacity swing rides on
         // the proximity value, and stacking the two would double-dip.
         breathe: {
@@ -245,7 +239,6 @@ const config: Config = {
       animation: {
         'wisp-drift': 'wisp-drift 6s ease-in-out infinite',
         'rise-in': 'rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both',
-        'fade-in-late': 'fade-in 0.2s ease-out 0.15s both',
         breathe: 'breathe 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite',
         'sun-turn': 'sun-turn 48s linear infinite',
         'dot-hop': 'dot-hop 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite',

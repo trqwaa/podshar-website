@@ -70,6 +70,12 @@ export type Patch = {
 
 const ENTRIES: Patch[] = [
   {
+    version: '1.60A',
+    date: '2026-12-11',
+    author: 'nellet',
+    note: 'серый скелет при переходе между разделами убрали: пока грузится новая страница, на экране снова прошлая, как было до 1.60'
+  },
+  {
     version: '1.60',
     date: '2026-12-11',
     author: 'nellet',
