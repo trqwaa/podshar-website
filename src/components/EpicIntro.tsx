@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { m as motion } from 'framer-motion';
 
 /**
  * Заставка кнопки ПХ: на весь экран, белым по чёрному, одна фраза огромными

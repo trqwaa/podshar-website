@@ -51,7 +51,7 @@ export default async function PatchesPage({
 
         {/* Opening this page is what "read" means, so the dot in the drawer
             clears here rather than on the click that got you here. */}
-        <PatchesSeen />
+        <PatchesSeen version={CURRENT_VERSION} />
       </section>
     </div>
   );

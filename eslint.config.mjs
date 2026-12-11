@@ -55,6 +55,25 @@ const config = [
       'react-hooks/immutability': 'warn',
       'react-hooks/error-boundaries': 'warn',
 
+      /**
+       * framer-motion грузится частями (`components/MotionProvider.tsx`, 1.60):
+       * компоненты берут `m as motion`, а возможности догружаются отдельно.
+       * Настоящий `motion` под `LazyMotion` тоже работает, но тащит всё
+       * обратно в каждую страницу — поэтому ошибка, а не совет.
+       */
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'framer-motion',
+              importNames: ['motion'],
+              message: "Бери `m as motion` из 'framer-motion': возможности догружает LazyMotion в MotionProvider.tsx."
+            }
+          ]
+        }
+      ],
+
       '@typescript-eslint/no-unused-vars': [
         'warn',
         {

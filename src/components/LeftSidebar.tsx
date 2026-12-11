@@ -36,10 +36,13 @@ import type { MemberProfile } from '@/lib/types';
 export function LeftSidebar({
   open,
   profile,
+  version,
   onOpenPatches
 }: {
   open: boolean;
   profile: MemberProfile;
+  /** Номер последнего патча — с сервера, см. `PatchesRow`. */
+  version: string;
   /** Opens the patch list as a panel. Absent means fall back to the page. */
   onOpenPatches?: () => void;
 }) {
@@ -173,7 +176,7 @@ export function LeftSidebar({
         {/* Which version of the site you are looking at, and whether there
             is anything new in it. Above the footer rather than in it: the
             footer is controls, and this is a fact with a link on it. */}
-        <PatchesRow onOpen={onOpenPatches} />
+        <PatchesRow version={version} onOpen={onOpenPatches} />
 
         {/* The bottom padding grows into the home-indicator strip on an iPhone
             running the site from its home screen: the drawer is a full viewport

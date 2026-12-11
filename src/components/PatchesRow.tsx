@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Link } from '@/i18n/routing';
-import { CURRENT_VERSION } from '@/lib/patches';
 
 /**
  * The version of the site, at the bottom of the drawer, with a dot when there
@@ -23,15 +22,20 @@ import { CURRENT_VERSION } from '@/lib/patches';
 /** The newest version this device has actually read. */
 const SEEN_KEY = 'podshar:patches-seen';
 
-function markSeen() {
+function markSeen(version: string) {
   try {
-    window.localStorage.setItem(SEEN_KEY, CURRENT_VERSION);
+    window.localStorage.setItem(SEEN_KEY, version);
   } catch {
     // Blocked site data. The dot stays; nothing else breaks.
   }
 }
 
-export function PatchesRow({ onOpen }: { onOpen?: () => void }) {
+/**
+ * `version` приходит пропом с сервера, а не импортом `lib/patches`: импорт одной
+ * константы тянул в браузер весь список патчей — 8,6 КБ gzip на каждой странице,
+ * и больше с каждой записью (замер `next analyze`, 1.60).
+ */
+export function PatchesRow({ version, onOpen }: { version: string; onOpen?: () => void }) {
   const t = useTranslations('home');
 
   // No dot on the first frame, whatever this device remembers. The server
@@ -41,15 +45,15 @@ export function PatchesRow({ onOpen }: { onOpen?: () => void }) {
 
   useEffect(() => {
     try {
-      setUnread(window.localStorage.getItem(SEEN_KEY) !== CURRENT_VERSION);
+      setUnread(window.localStorage.getItem(SEEN_KEY) !== version);
     } catch {
       // See above.
     }
-  }, []);
+  }, [version]);
 
   const body = (
     <>
-      <span className="text-sm font-semibold tabular-nums text-ink">v{CURRENT_VERSION}</span>
+      <span className="text-sm font-semibold tabular-nums text-ink">v{version}</span>
       <span className="ps-label flex-1 text-left">{t('patchesLabel')}</span>
       {unread ? (
         <span className="flex items-center gap-2">
@@ -73,7 +77,7 @@ export function PatchesRow({ onOpen }: { onOpen?: () => void }) {
   // opens, what a reload lands on, and where the dog walks you when asked.
   if (!onOpen) {
     return (
-      <Link href="/patches" className={shared} onClick={markSeen}>
+      <Link href="/patches" className={shared} onClick={() => markSeen(version)}>
         {body}
       </Link>
     );
@@ -84,7 +88,7 @@ export function PatchesRow({ onOpen }: { onOpen?: () => void }) {
       type="button"
       className={shared}
       onClick={() => {
-        markSeen();
+        markSeen(version);
         // The dot goes now rather than on the next mount: opening the list is
         // reading it, and a dot still burning behind the panel you are reading
         // is the site arguing with itself.
@@ -101,7 +105,7 @@ export function PatchesRow({ onOpen }: { onOpen?: () => void }) {
  * Marks this device as having read the list, from the patches page itself —
  * the route the dog uses, and the one a shared link opens.
  */
-export function PatchesSeen() {
-  useEffect(markSeen, []);
+export function PatchesSeen({ version }: { version: string }) {
+  useEffect(() => markSeen(version), [version]);
   return null;
 }

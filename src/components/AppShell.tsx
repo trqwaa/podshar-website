@@ -34,12 +34,15 @@ import type { MemberProfile } from '@/lib/types';
  */
 export function AppShell({
   profile,
+  version,
   children,
   patches,
   telegram,
   epic
 }: {
   profile: MemberProfile;
+  /** Номер последнего патча для строки в шторке — с сервера, см. `PatchesRow`. */
+  version: string;
   children: React.ReactNode;
   /** Фраза заставки кнопки ПХ на этот заход — выбрана сервером, см. `lib/epic.ts`. */
   epic?: string;
@@ -97,6 +100,7 @@ export function AppShell({
       <LeftSidebar
         open={navOpen}
         profile={profile}
+        version={version}
         onOpenPatches={patches ? () => setPatchesOpen(true) : undefined}
       />
 

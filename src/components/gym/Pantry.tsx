@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, useTransition } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m as motion, useReducedMotion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Modal } from '@/components/Modal';

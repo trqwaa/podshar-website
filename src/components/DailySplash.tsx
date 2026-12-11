@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m as motion, useReducedMotion } from 'framer-motion';
 
 import { SPLASH_COOKIE } from '@/lib/epic-keys';
 

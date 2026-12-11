@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ComponentType } from 'react';
-import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion } from 'framer-motion';
+import { animate, AnimatePresence, m as motion, useMotionValue, useReducedMotion } from 'framer-motion';
 import { useLocale, useTranslations } from 'next-intl';
 
 import type { Locale } from '@/i18n/routing';

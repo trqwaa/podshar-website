@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { motion, useMotionValue } from 'framer-motion';
+import { m as motion, useMotionValue } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { AssistantAvatar } from './AssistantAvatar';
 

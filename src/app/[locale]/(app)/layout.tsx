@@ -7,7 +7,9 @@ import { SIGNED_IN, clientMessages } from '@/i18n/client-messages';
 import { AppShell } from '@/components/AppShell';
 import { Birthday } from '@/components/Birthday';
 import { DailySplash } from '@/components/DailySplash';
+import { MotionProvider } from '@/components/MotionProvider';
 import { PatchList } from '@/components/Patches';
+import { CURRENT_VERSION } from '@/lib/patches';
 import { PresenceBeat } from '@/components/Presence';
 import { VoiceProvider } from '@/components/voice/VoiceProvider';
 import { readSession } from '@/lib/auth/session';
@@ -89,44 +91,49 @@ export default async function AppLayout({
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
-      {/* The patch list is rendered here, on the server, and handed to the
-          shell as a prop — it needs the database to turn handles into names,
-          which a client dialog cannot do. It costs a few kilobytes on every
-          page and buys a panel that opens instantly, with no spinner and no
-          second request. */}
-      <VoiceProvider send={voiceSend}>
-        <AppShell
-          profile={profile}
-          patches={<PatchList locale={locale} />}
-          telegram={telegramInvite()}
-          epic={epic}
-        >
-          {children}
-        </AppShell>
-      </VoiceProvider>
-      {splash ? (
-        <DailySplash
-          line={splash.line}
-          day={today}
-          enter={tHome('splashEnter')}
-          label={tHome('splashLabel')}
-          dark={moodAt(now.getTime()) !== 'day'}
-        />
-      ) : null}
-      {born && tBirthday ? (
-        <Birthday
-          words={{
-            dialog: tBirthday('dialog'),
-            label: tBirthday('label'),
-            title: tBirthday('title', { name: profile.displayName }),
-            line: tBirthday('line', { age: year - born.year }),
-            thanks: tBirthday('thanks')
-          }}
-        />
-      ) : null}
-      {/* Here and not on the homepage: every signed-in page is being on the
-          site, and this layout is exactly the set of signed-in pages. */}
-      <PresenceBeat />
+      {/* framer-motion частями: см. `MotionProvider.tsx`. Здесь, а не в корне —
+          страницы входа анимаций не держат и куска с ними не ждут. */}
+      <MotionProvider>
+        {/* The patch list is rendered here, on the server, and handed to the
+            shell as a prop — it needs the database to turn handles into names,
+            which a client dialog cannot do. It costs a few kilobytes on every
+            page and buys a panel that opens instantly, with no spinner and no
+            second request. */}
+        <VoiceProvider send={voiceSend}>
+          <AppShell
+            profile={profile}
+            version={CURRENT_VERSION}
+            patches={<PatchList locale={locale} />}
+            telegram={telegramInvite()}
+            epic={epic}
+          >
+            {children}
+          </AppShell>
+        </VoiceProvider>
+        {splash ? (
+          <DailySplash
+            line={splash.line}
+            day={today}
+            enter={tHome('splashEnter')}
+            label={tHome('splashLabel')}
+            dark={moodAt(now.getTime()) !== 'day'}
+          />
+        ) : null}
+        {born && tBirthday ? (
+          <Birthday
+            words={{
+              dialog: tBirthday('dialog'),
+              label: tBirthday('label'),
+              title: tBirthday('title', { name: profile.displayName }),
+              line: tBirthday('line', { age: year - born.year }),
+              thanks: tBirthday('thanks')
+            }}
+          />
+        ) : null}
+        {/* Here and not on the homepage: every signed-in page is being on the
+            site, and this layout is exactly the set of signed-in pages. */}
+        <PresenceBeat />
+      </MotionProvider>
     </NextIntlClientProvider>
   );
 }

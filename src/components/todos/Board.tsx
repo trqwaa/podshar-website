@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
-import { motion, useDragControls, useMotionValue } from 'framer-motion';
+import { m as motion, useDragControls, useMotionValue } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 
 import { addNote, editNote, removeNote, styleNote } from '@/lib/todos/actions';
