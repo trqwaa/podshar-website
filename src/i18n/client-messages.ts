@@ -122,7 +122,9 @@ function copy(
 
     // Under a wildcard some siblings are plain strings (`guide.hello` next to
     // `guide.home`); they simply have no `here` to take.
-    if (typeof value !== 'object') continue;
+    // Собранное заранее сообщение (1.60, `precompile`) может быть массивом —
+    // это тоже лист, а не ветка.
+    if (typeof value !== 'object' || Array.isArray(value)) continue;
 
     const branch = (to[key] ??= {}) as Tree;
     copy(value, branch, rest, path, strict && !wild);

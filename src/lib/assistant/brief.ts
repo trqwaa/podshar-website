@@ -252,8 +252,12 @@ own numbers, say so in a few words and take them to the gym with navigate.
 General questions about training, food or sleep you answer here like anything
 else.`;
 
-/** Strip the rich-text markup a greeting line carries, so it reads as plain speech. */
-const plain = (line: string) => line.replace(/<\/?n>/g, '').replace('{name}', 'Trqwaa');
+/**
+ * A greeting line as plain speech: `{name}` filled, the `<n>` markup around it
+ * dropped. Formatted rather than stripped out of `raw` — the catalogues are
+ * precompiled (1.60), and `raw` hands back the compiled message, not the text.
+ */
+const SAMPLE_NAME = { name: 'Trqwaa', n: (chunks: string) => chunks };
 
 /**
  * Today, in Zurich, as the one date the dog is allowed to build on.
@@ -335,9 +339,11 @@ export async function buildBrief({
     getTranslations({ locale, namespace: 'greeting' })
   ]);
 
-  const hereCopy = guide.raw(here.id) as Record<string, string>;
+  // Через `guide(…)`, а не `guide.raw(…)`: каталоги собираются заранее (1.60,
+  // `precompile` в next.config.mjs), и `raw` отдаёт уже собранное сообщение, а
+  // не строку. Здесь в текстах только апострофы — форматирование их не трогает.
   const elements = (here.elements ?? [])
-    .map((element) => `- ${element.id}: ${hereCopy[element.id]}`)
+    .map((element) => `- ${element.id}: ${guide(`${here.id}.${element.id}`)}`)
     .join('\n');
 
   const built = ALL_PLACES.filter((place) => place.status === 'live');
@@ -351,8 +357,8 @@ export async function buildBrief({
   // Two greetings and two stock replies: enough register to imitate, short
   // enough to stay cheap in a prompt that is sent on every single turn.
   const samples = [
-    plain(greeting.raw('morning')['0'] as string),
-    plain(greeting.raw('night')['1'] as string),
+    greeting.markup('morning.0', SAMPLE_NAME),
+    greeting.markup('night.1', SAMPLE_NAME),
     guide('hello'),
     guide('lost')
   ]
@@ -542,7 +548,7 @@ You are talking to ${member}.
 ${today()}
 
 The page they have open: ${nav(here.labelKey)} — ${here.href}
-${hereCopy.here}
+${guide(`${here.id}.here`)}
 
 Things on this page they can point at and ask about:
 ${elements}${

@@ -2,7 +2,20 @@ import { execSync } from 'node:child_process';
 
 import createNextIntlPlugin from 'next-intl/plugin';
 
-const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+/**
+ * Каталоги переводов собираются при сборке (1.60, `precompile`): ICU-строки
+ * разбираются один раз здесь, а не в браузере на каждом `t()`, и разборщик
+ * сообщений (~9 КБ gzip) не едет на клиент вовсе. Плата — `t.raw()` отдаёт
+ * собранное сообщение, а не текст: где нужен текст, звать `t()` или
+ * `t.markup()` (см. `assistant/brief.ts`). Листья каталогов — только строки,
+ * иначе сборка падает: так и было, теперь это проверяет загрузчик.
+ */
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: './src/i18n/request.ts',
+  experimental: {
+    messages: { path: './src/i18n/messages', format: 'json', locales: 'infer', precompile: true }
+  }
+});
 
 /**
  * Which commit this build is, and when it was built.
