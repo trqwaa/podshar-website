@@ -111,7 +111,14 @@ export function DayPanel({
               <li key={event.id} className={`flex gap-3 py-3 ${index > 0 ? 'ps-rule' : ''}`}>
                 {/* Ширины под «19:30» не хватает на «весь день», и он переносился
                     на две строки. Колонка считается по длинному из двух. */}
-                <span className="ps-label w-20 shrink-0 pt-1 tabular-nums">
+                {/* Время по центру первой строки события: со значком строка
+                    высотой с кружок (30 px), без него — с название (22 px).
+                    Сверху по краю оно смотрелось выше «кино». */}
+                <span
+                  className={`ps-label flex w-20 shrink-0 items-center self-start tabular-nums ${
+                    event.icon ? 'h-[1.875rem]' : 'h-[1.375rem]'
+                  }`}
+                >
                   {event.allDay ? t('allDay') : clock.format(new Date(event.startsAt))}
                 </span>
 
@@ -137,7 +144,9 @@ export function DayPanel({
                   {/* Автор и действия — одной строкой и по одной линии: раньше
                       «убрать» сидело в своей форме с другой высотой строки и
                       стояло ниже «изменить». */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {/* Со значком строка автора сдвинута под название (кружок 28 px +
+                      зазор 8 px): под кружком она выглядела съехавшей влево. */}
+                  <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${event.icon ? 'ps-9' : ''}`}>
                     <span className="ps-label normal-case">{event.author}</span>
                     {canEdit ? (
                       // Обе кнопки — одной группой справа: по отдельности
