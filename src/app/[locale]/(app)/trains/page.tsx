@@ -82,6 +82,7 @@ export default async function TrainsPage({
   const locale = resolveLocale((await params).locale);
   const query = await searchParams;
   const t = await getTranslations({ locale, namespace: 'trains' });
+  const tTrip = await getTranslations({ locale, namespace: 'trains.trip' });
 
   const session = await readSession();
   const [home, friends, roads] = session
@@ -107,6 +108,10 @@ export default async function TrainsPage({
   // базы, где имя записано рядом с номером, — к SBB за ним не ходим.
   const goal = trip && trip.station && !trip.allDay ? trip : null;
   const started = goal ? goal.startsAt.getTime() <= serverNow : false;
+  // Кончилось — ни «когда выезжать», ни гонки: «выходи сейчас» на кино
+  // недельной давности — враньё. Без конца событие считается трёхчасовым,
+  // как в календаре (`LeaveBy`) и у мопса (`upcomingTrips`).
+  const over = goal ? (goal.endsAt?.getTime() ?? goal.startsAt.getTime() + 3 * 60 * 60_000) <= serverNow : false;
   const from = goal ? (asFrom ?? home) : asFrom;
   const to = goal ? goal.station : asTo;
   const arriving = goal ? !started : query.mode === 'arrive';
@@ -179,6 +184,28 @@ export default async function TrainsPage({
           </nav>
         </div>
 
+        {/* Событие из календаря — над формой, а не под ней: на телефоне
+            ответ уезжал за экран, под поля и быстрые кнопки. Шапка из базы
+            сразу, расписание следом. */}
+        {!onBoard && trip !== undefined ? (
+          <EventCard event={trip} locale={locale}>
+            {goal && goal.station ? (
+              over ? (
+                <p className="text-sm text-ink-muted">{tTrip('over')}</p>
+              ) : (
+                <>
+                  <Suspense fallback={<Waiting text={t('asking')} />}>
+                    <EventRace event={goal} station={goal.station} viewerId={session?.userId ?? null} locale={locale} />
+                  </Suspense>
+                  <Suspense fallback={null}>
+                    <LastHome event={goal} station={goal.station} home={home} locale={locale} />
+                  </Suspense>
+                </>
+              )
+            ) : null}
+          </EventCard>
+        ) : null}
+
         {onBoard ? (
           <BoardPicker station={boardStation} />
         ) : (
@@ -197,22 +224,6 @@ export default async function TrainsPage({
           />
         )}
       </div>
-
-      {/* Событие из календаря: шапка из базы сразу, расписание следом. */}
-      {!onBoard && trip !== undefined ? (
-        <EventCard event={trip} locale={locale}>
-          {goal && goal.station ? (
-            <>
-              <Suspense fallback={<Waiting text={t('asking')} />}>
-                <EventRace event={goal} station={goal.station} viewerId={session?.userId ?? null} locale={locale} />
-              </Suspense>
-              <Suspense fallback={null}>
-                <LastHome event={goal} station={goal.station} home={home} locale={locale} />
-              </Suspense>
-            </>
-          ) : null}
-        </EventCard>
-      ) : null}
 
       {onBoard ? (
         <>

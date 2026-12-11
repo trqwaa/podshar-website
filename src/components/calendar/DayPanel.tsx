@@ -64,6 +64,11 @@ export function DayPanel({
     setAdding(false);
   }, [day]);
 
+  // Есть значок хоть у одного события дня — место под него держат все строки:
+  // иначе названия со значком и без начинались с разных мест и колонка «что»
+  // шла лесенкой.
+  const withIcons = events.some((event) => event.icon);
+
   const heading = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',
@@ -111,12 +116,12 @@ export function DayPanel({
               <li key={event.id} className={`flex gap-3 py-3 ${index > 0 ? 'ps-rule' : ''}`}>
                 {/* Ширины под «19:30» не хватает на «весь день», и он переносился
                     на две строки. Колонка считается по длинному из двух. */}
-                {/* Время по центру первой строки события: со значком строка
-                    высотой с кружок (30 px), без него — с название (22 px).
+                {/* Время по центру первой строки события: со значками строка
+                    высотой с кружок (30 px), без них — с название (22 px).
                     Сверху по краю оно смотрелось выше «кино». */}
                 <span
                   className={`ps-label flex w-20 shrink-0 items-center self-start tabular-nums ${
-                    event.icon ? 'h-[1.875rem]' : 'h-[1.375rem]'
+                    withIcons ? 'h-[1.875rem]' : 'h-[1.375rem]'
                   }`}
                 >
                   {event.allDay ? t('allDay') : clock.format(new Date(event.startsAt))}
@@ -132,21 +137,21 @@ export function DayPanel({
                       aria-label={t('openTrip', { title: event.title })}
                       className="group -mx-2 -my-1 flex items-start gap-2 rounded px-2 py-1 transition-colors hover:bg-sunk focus-visible:bg-sunk"
                     >
-                      <Body event={event} />
+                      <Body event={event} slot={withIcons} />
                       <ChevronIcon className="mt-1 h-4 w-4 text-ink-faint transition-colors group-hover:text-ink" />
                     </Link>
                   ) : (
                     <div className="flex items-start gap-2">
-                      <Body event={event} />
+                      <Body event={event} slot={withIcons} />
                     </div>
                   )}
 
                   {/* Автор и действия — одной строкой и по одной линии: раньше
                       «убрать» сидело в своей форме с другой высотой строки и
                       стояло ниже «изменить». */}
-                  {/* Со значком строка автора сдвинута под название (кружок 28 px +
+                  {/* Со значками строка автора сдвинута под название (кружок 28 px +
                       зазор 8 px): под кружком она выглядела съехавшей влево. */}
-                  <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${event.icon ? 'ps-9' : ''}`}>
+                  <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${withIcons ? 'ps-9' : ''}`}>
                     <span className="ps-label normal-case">{event.author}</span>
                     {canEdit ? (
                       // Обе кнопки — одной группой справа: по отдельности
@@ -184,13 +189,15 @@ export function DayPanel({
 const ACTION = 'ps-label leading-none text-ink-faint transition-colors hover:text-ink';
 
 /** Значок, название, место и станция, «когда выезжать» — содержимое строки события. */
-function Body({ event }: { event: DayEvent }) {
+function Body({ event, slot }: { event: DayEvent; slot: boolean }) {
   return (
     <>
       {event.icon ? (
         <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-rule text-ink">
           <EventIcon name={event.icon} className="h-4 w-4" />
         </span>
+      ) : slot ? (
+        <span className="mt-0.5 h-7 w-7 shrink-0" aria-hidden="true" />
       ) : null}
       <span className="min-w-0 flex-1">
         <span className="block text-base leading-snug text-ink">{event.title}</span>

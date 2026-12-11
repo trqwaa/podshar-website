@@ -444,7 +444,8 @@
       "lastAllNight": "night lines run till morning tonight. last before morning: {from} → {to}",
       "lastGone": "the last one tonight already left, at {time}",
       "openPath": "Open the full route",
-      "openPathOf": "Open the full route: {name}"
+      "openPathOf": "Open the full route: {name}",
+      "over": "this one is over — too late to catch a train to it"
     },
     "sheet": {
       "late": "running up to +{min} min late",

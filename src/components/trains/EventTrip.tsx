@@ -177,7 +177,7 @@ export async function EventRace({
 
 /** Строка, которая открывает полный путь: на всю ширину, с уголком справа. */
 const OPEN =
-  'flex w-full items-start gap-2 rounded text-start transition-colors hover:bg-sunk focus-visible:bg-sunk -mx-1 px-1';
+  'flex w-[calc(100%+0.5rem)] items-start gap-2 rounded text-start transition-colors hover:bg-sunk focus-visible:bg-sunk -mx-1 px-1';
 
 /**
  * Строка гонки: имя и отметка («первый», «+4 мин») сверху, время — второй
