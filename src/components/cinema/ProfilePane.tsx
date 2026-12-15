@@ -177,8 +177,14 @@ function Thumb({ line, big = false }: { line: TitleLine | null; big?: boolean })
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" loading="lazy" decoding="async" className={`${size} shrink-0 rounded-[6px] bg-sunk object-cover`} />
   ) : (
-    <span aria-hidden="true" className={`${size} grid shrink-0 place-items-center rounded-[6px] bg-ink text-lg font-bold lowercase text-surface/40`}>
-      {line.name.slice(0, 1)}
+    // Постера нет (TMDB ещё не дотянут) — обложка из названия, как в ленте,
+    // а не одна буква: «The Dark Knight» должен читаться и без картинки.
+    <span aria-hidden="true" className={`${size} flex shrink-0 flex-col justify-between overflow-hidden rounded-[6px] bg-ink p-1.5 text-surface`}>
+      <span className={`line-clamp-4 break-words font-bold lowercase leading-[1.05] ${big ? 'text-[0.6875rem]' : 'text-[0.5625rem]'}`}>{line.name}</span>
+      <span className="flex items-center justify-between text-[0.5rem] text-surface/60">
+        {line.year ?? ''}
+        <span className="h-1 w-1 rounded-full bg-reactor" />
+      </span>
     </span>
   );
 }

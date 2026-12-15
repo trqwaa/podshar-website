@@ -126,6 +126,20 @@ export const FeedCard = forwardRef<
           ) : null}
         </p>
 
+        {/* Про что это — в пару слов, прямо под рейтом: первая фраза описания.
+            Нажал — целиком. Описания приходят из TMDB. */}
+        {card.overview ? (
+          <button
+            type="button"
+            data-no-swipe=""
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className={`-mt-0.5 text-left text-sm leading-snug text-surface/85 ${open ? '' : 'line-clamp-2'}`}
+          >
+            {open ? card.overview : firstSentence(card.overview)}
+          </button>
+        ) : null}
+
         {card.genres.length ? (
           <ul className="flex flex-wrap gap-1.5">
             {card.genres.map((g) => (
@@ -142,16 +156,6 @@ export const FeedCard = forwardRef<
             {card.directors.length && card.cast.length ? ' · ' : null}
             {card.cast.length ? t('feed.starring', { names: card.cast.join(', ') }) : null}
           </p>
-        ) : null}
-
-        {card.overview ? (
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className={`text-left text-sm leading-snug text-surface/85 ${open ? '' : 'line-clamp-2'}`}
-          >
-            {card.overview}
-          </button>
         ) : null}
 
         <div className="flex flex-col gap-1">
@@ -249,4 +253,11 @@ export function display(locale: string, type: 'region' | 'language', code: strin
   } catch {
     return code;
   }
+}
+
+/** Первая фраза описания — «про что это» в пару слов. Длинная — обрезается по слову. */
+export function firstSentence(text: string): string {
+  const first = text.match(/^.+?[.!?…](?=\s|$)/u)?.[0] ?? text;
+  if (first.length <= 160) return first;
+  return `${first.slice(0, 157).replace(/\s+\S*$/u, '')}…`;
 }
