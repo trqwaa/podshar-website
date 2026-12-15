@@ -5,7 +5,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { Locale } from '@/i18n/routing';
 import { authConfigured } from '@/lib/auth/config';
 import { prisma } from '@/lib/db';
-import { catalogNow, cinemaMembers, findOrAddByTitle, marksNow, markFor } from '@/lib/cinema/catalog';
+import { catalogNow, cinemaMembers, findOrAddByTitle, marksNow, markFor, rateSeasonFor } from '@/lib/cinema/catalog';
 import { recommend, type Catalog, type Mark, type Reason } from '@/lib/cinema/engine';
 import { GENRES, isSeriesKind, typeOf, type TitleType } from '@/lib/cinema/genres';
 import { tasteStats } from '@/lib/cinema/taste';
@@ -99,9 +99,10 @@ const MARK: Anthropic.Beta.BetaTool = {
       title: { type: 'string', description: 'Only when there is no id: the title as they said it.' },
       year: { type: 'integer', description: 'Release year if known, else 0.' },
       series: { type: 'boolean', description: 'True if it is a series.' },
-      rating: { type: 'integer', description: '1–10 for rate, else 0.' }
+      rating: { type: 'integer', description: '1–10 for rate, else 0.' },
+      season: { type: 'integer', description: 'For rating one season of a series: its number. 0 rates the whole title. The series score becomes the average of the rated seasons.' }
     },
-    required: ['action', 'id', 'title', 'year', 'series', 'rating']
+    required: ['action', 'id', 'title', 'year', 'series', 'rating', 'season']
   }
 };
 
@@ -376,6 +377,12 @@ export async function runCinemaWrite(name: string, input: unknown, userId: strin
       const year = typeof data.year === 'number' && data.year > 1870 ? Math.round(data.year) : null;
       id = (await findOrAddByTitle(title, year, data.series === true)) ?? '';
       if (!id) return `not written: «${title}» is not in the shared catalogue, and it could not be found to add it. Say so.`;
+    }
+    const season = typeof data.season === 'number' && data.season >= 1 && data.season <= 99 ? Math.round(data.season) : 0;
+    if (action === 'rate' && season) {
+      const { mean, count } = await rateSeasonFor(userId, id, season, rating);
+      const l = (await linesOf([id], locale)).get(id);
+      return `Saved their rating of season ${season} of ${l ? say(l) : 'the series'}: ${rating} out of 10. The series now stands at ${mean.toFixed(1)}, the average of ${count} rated season(s). Read that back.`;
     }
     await markFor(userId, id, action === 'rate' ? { kind: 'rate', rating } : { kind: action }, 'pug');
     const lines = await linesOf([id], locale);

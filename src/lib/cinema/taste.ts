@@ -69,7 +69,7 @@ export function tasteStats(cat: Catalog, userId: string, marks: readonly Mark[])
     const t = cat.titles[i];
     const r = m.rating;
     if (r !== null) {
-      histogram[r - 1] += 1;
+      histogram[Math.min(9, Math.max(0, Math.round(r) - 1))] += 1;
       rated += 1;
       sum += r;
     }

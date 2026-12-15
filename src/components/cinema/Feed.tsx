@@ -102,7 +102,7 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
   }, [cards, scrollTo]);
 
   const act = useCallback(
-    async (index: number, verb: FeedVerb | 'rate', value?: number) => {
+    async (index: number, verb: FeedVerb | 'rate', value?: number, season?: number | null) => {
       const card = cards[index];
       if (!card || busy) return;
       if (verb === 'watched' && value === undefined) {
@@ -121,6 +121,7 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
         id: card.id,
         action: verb === 'rate' ? 'rate' : verb,
         rating: verb === 'rate' ? value : undefined,
+        season: verb === 'rate' && season ? season : undefined,
         locale,
         shown: [...new Set([...shown.current, ...head])],
         more: true
@@ -239,10 +240,11 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
           title={rating.card.name}
           current={ratings[rating.card.id]}
           onClose={() => setRating(null)}
-          onRate={(n) => {
+          seasons={rating.card.kind === 'series' || rating.card.kind === 'mini' ? (rating.card.seasons ?? 0) : null}
+          onRate={(n, season) => {
             const { index } = rating;
             setRating(null);
-            void act(index, 'rate', n);
+            void act(index, 'rate', n, season);
           }}
           onWatched={() => {
             const { index } = rating;

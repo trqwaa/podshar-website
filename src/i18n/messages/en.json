@@ -2006,7 +2006,10 @@
       "title": "out of ten?",
       "label": "Rating {n} of 10",
       "watchedOnly": "seen it, no rating",
-      "cancel": "cancel"
+      "cancel": "cancel",
+      "whole": "whole series",
+      "season": "season {n}",
+      "seasonHint": "the series score is the average of the seasons you rated"
     },
     "profile": {
       "whose": "Whose profile",
@@ -2052,7 +2055,8 @@
       "unwant": "remove",
       "unwantLabel": "Remove from watch later",
       "wantEmpty": "nothing yet. hit «watch later» in the feed or tell the pug «add …» — it all lands here",
-      "wantEmptyOther": "nothing here yet"
+      "wantEmptyOther": "nothing here yet",
+      "bySeasons": "average of {n, plural, one {# season} other {# seasons}}"
     },
     "import": {
       "lead": "drop an export in — ratings land in your profile and the feed. importing again updates instead of doubling up",
@@ -2090,6 +2094,7 @@
         "invalid": "something is off in the rows",
         "generic": "didn't save. try again"
       }
-    }
+    },
+    "lead": "our own imdb for three: ratings, a feed and who watched what"
   }
 }

@@ -2006,7 +2006,10 @@
       "title": "wie viel von zehn?",
       "label": "Bewertung {n} von 10",
       "watchedOnly": "gesehen, ohne bewertung",
-      "cancel": "abbrechen"
+      "cancel": "abbrechen",
+      "whole": "ganze serie",
+      "season": "staffel {n}",
+      "seasonHint": "die gesamtwertung der serie ist der schnitt deiner bewerteten staffeln"
     },
     "profile": {
       "whose": "Wessen Profil",
@@ -2052,7 +2055,8 @@
       "unwant": "entfernen",
       "unwantLabel": "Von der Merkliste entfernen",
       "wantEmpty": "noch leer. tipp im feed auf «merken» oder sag dem mops «füg … hinzu» — alles landet hier",
-      "wantEmptyOther": "hier ist noch nichts"
+      "wantEmptyOther": "hier ist noch nichts",
+      "bySeasons": "schnitt aus {n, plural, one {# staffel} other {# staffeln}}"
     },
     "import": {
       "lead": "wirf einen export rein — bewertungen landen im profil und im feed. ein zweiter import aktualisiert statt zu verdoppeln",
@@ -2090,6 +2094,7 @@
         "invalid": "in den zeilen stimmt etwas nicht",
         "generic": "nicht gespeichert. versuch es nochmal"
       }
-    }
+    },
+    "lead": "unser eigenes imdb für drei: bewertungen, feed und wer was gesehen hat"
   }
 }

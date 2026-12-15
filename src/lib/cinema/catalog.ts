@@ -157,8 +157,33 @@ export async function markFor(userId: string, titleId: string, action: MarkActio
   });
 }
 
-/** Снять оценку и просмотр — из профиля, если промахнулся. */
+/**
+ * Оценка одного сезона. Общая оценка сериала у человека — среднее по всем его
+ * оценённым сезонам, без округления: 8 и 9 — это 8.5. Её и видят лента,
+ * профиль и рейт подшара.
+ */
+export async function rateSeasonFor(userId: string, titleId: string, season: number, rating: number) {
+  await prisma.cinemaSeasonMark.upsert({
+    where: { userId_titleId_season: { userId, titleId, season } },
+    create: { userId, titleId, season, rating },
+    update: { rating, ratedAt: new Date() }
+  });
+  const seasons = await prisma.cinemaSeasonMark.findMany({ where: { userId, titleId }, select: { rating: true } });
+  const mean = seasons.reduce((sum, s) => sum + s.rating, 0) / seasons.length;
+  await markFor(userId, titleId, { kind: 'rate', rating: Math.round(mean * 100) / 100 }, 'feed');
+  return { mean, count: seasons.length };
+}
+
+/** Сколько сезонов человек оценил у тайтлов — для «средняя по N сезонам». */
+export async function seasonCounts(userId: string, titleIds: string[]): Promise<Map<string, number>> {
+  if (titleIds.length === 0) return new Map();
+  const rows = await prisma.cinemaSeasonMark.groupBy({ by: ['titleId'], where: { userId, titleId: { in: titleIds } }, _count: { _all: true } });
+  return new Map(rows.map((r) => [r.titleId, r._count._all]));
+}
+
+/** Снять оценку и просмотр — из профиля, если промахнулся. Оценки сезонов — тоже. */
 export async function clearMarkFor(userId: string, titleId: string) {
+  await prisma.cinemaSeasonMark.deleteMany({ where: { userId, titleId } });
   await prisma.cinemaMark.updateMany({
     where: { userId, titleId },
     data: { rating: null, ratedAt: null, watched: false, reaction: null, reactedAt: null }

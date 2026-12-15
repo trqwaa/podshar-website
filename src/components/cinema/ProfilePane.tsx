@@ -29,6 +29,8 @@ export async function ProfilePane({
   if (!view) return <p className="mx-auto max-w-md px-6 py-16 text-center text-ink-muted">{t('profile.empty')}</p>;
   const { stats, mine } = view;
   const decimal = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  // Оценка целая — как есть; среднее по сезонам — с десятыми.
+  const score = (n: number) => (Number.isInteger(n) ? String(n) : decimal(n));
   const region = new Intl.DisplayNames([locale], { type: 'region' });
   const language = new Intl.DisplayNames([locale], { type: 'language' });
   const named = (fn: (code: string) => string | undefined) => (code: string) => {
@@ -160,8 +162,8 @@ export async function ProfilePane({
         </section>
       ) : null}
 
-      <Shelf title={t('profile.best')} lines={view.best} rating={(n) => t('profile.theirs', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
-      <Shelf title={t('profile.recent')} lines={view.recent} rating={(n) => t('profile.theirs', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
+      <Shelf title={t('profile.best')} lines={view.best} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
+      <Shelf title={t('profile.recent')} lines={view.recent} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
       <Shelf title={t('profile.liked')} lines={view.liked} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
     </div>
   );
@@ -239,12 +241,14 @@ function Shelf({
   lines,
   rating,
   podshar,
+  seasons,
   action
 }: {
   title: string;
   lines: TitleLine[];
   rating?: (n: number) => string;
   podshar: (avg: number) => string;
+  seasons?: (n: number) => string;
   action?: (line: TitleLine) => React.ReactNode;
 }) {
   if (lines.length === 0) return null;
@@ -258,7 +262,12 @@ function Shelf({
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{line.name}</p>
               <p className="truncate text-sm text-ink-muted">
-                {[line.year, rating && line.rating !== null ? rating(line.rating) : null, line.podshar !== null ? podshar(line.podshar) : null]
+                {[
+                  line.year,
+                  rating && line.rating !== null ? rating(line.rating) : null,
+                  seasons && line.seasons ? seasons(line.seasons) : null,
+                  line.podshar !== null ? podshar(line.podshar) : null
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </p>

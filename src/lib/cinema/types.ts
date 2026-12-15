@@ -55,6 +55,8 @@ export type TitleLine = {
   poster: string | null;
   rating: number | null;
   podshar: number | null;
+  /** Сколько сезонов человек оценил: общая оценка — их среднее. */
+  seasons: number;
 };
 
 export type ProfileView = {

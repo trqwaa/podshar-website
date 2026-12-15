@@ -116,6 +116,26 @@ export function CinemaApp({
         onPointerUp={onPointerUp}
         onPointerCancel={() => (press.current = null)}
       >
+        {/* Шапка раздела — как у зала: мопс раздела в круге и крупное
+            название, чтобы было видно, где ты (NellleT, 16 декабря 2026). В
+            ленте она — первая остановка прокрутки: при входе видна, дальше
+            уезжает, и карточки встают под вкладки. */}
+        <header
+          className="mx-auto w-full max-w-6xl snap-start px-4 pt-4 sm:px-6 lg:px-8"
+          style={{ scrollMarginTop: 'var(--cinema-top, 69px)' }}
+        >
+          <div className="block-card flex items-center gap-4 px-4 py-4 sm:px-7 sm:py-5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-rule bg-sunk sm:h-20 sm:w-20">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/assets/podshar-cinema.webp" alt="" width={80} height={80} className="h-full w-full object-cover" draggable={false} />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold leading-tight text-ink sm:text-3xl">{t('title')}</h1>
+              <p className="mt-0.5 text-sm text-ink-muted">{t('lead')}</p>
+            </div>
+          </div>
+        </header>
+
         <div
           ref={bar}
           className="sticky z-20 flex justify-center border-b border-rule-soft bg-canvas px-3 py-2"

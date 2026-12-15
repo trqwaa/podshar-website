@@ -11,6 +11,7 @@ import {
   ENRICH_BATCH,
   EXPAND_BATCH,
   clearMarkFor,
+  rateSeasonFor,
   enrichFor,
   expandFor,
   expandTitle,
@@ -49,6 +50,8 @@ const Act = z.object({
   id: Id,
   action: z.enum(['like', 'dislike', 'skip', 'shown', 'want', 'watched', 'rate']),
   rating: z.number().int().min(1).max(10).optional(),
+  /** Оценка одного сезона сериала; нет — весь тайтл. */
+  season: z.number().int().min(1).max(99).optional(),
   locale: LocaleIn,
   /** Что уже было на экране в этот заход — не повторять. */
   shown: Shown,
@@ -67,12 +70,13 @@ export async function feedAction(input: unknown): Promise<FeedResult> {
   if (!userId) return { error: 'signedOut' };
   const parsed = Act.safeParse(input);
   if (!parsed.success) return { error: 'invalid' };
-  const { id, action, rating, locale, shown, more } = parsed.data;
+  const { id, action, rating, season, locale, shown, more } = parsed.data;
   if (action === 'rate' && !rating) return { error: 'invalid' };
 
   const exists = await prisma.cinemaTitle.count({ where: { id } });
   if (!exists) return { error: 'gone' };
-  await markFor(userId, id, action === 'rate' ? { kind: 'rate', rating: rating as number } : { kind: action }, 'feed');
+  if (action === 'rate' && season) await rateSeasonFor(userId, id, season, rating as number);
+  else await markFor(userId, id, action === 'rate' ? { kind: 'rate', rating: rating as number } : { kind: action }, 'feed');
 
   // Зашло — подтянуть соседей, чтобы лента не кончалась. После ответа:
   // TMDB думает дольше, чем человек листает.

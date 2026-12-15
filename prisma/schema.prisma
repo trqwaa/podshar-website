@@ -209,6 +209,7 @@ model User {
   sleepEntries       SleepEntry[]
   gymVerdicts        GymVerdict[]
   cinemaMarks        CinemaMark[]
+  cinemaSeasonMarks  CinemaSeasonMark[]
   cinemaProfile      CinemaProfile?
   cinemaImports      CinemaImport[]
   shameAuthored      ShameEntry[]        @relation("ShameAuthor")
@@ -1408,6 +1409,7 @@ model CinemaTitle {
   updatedAt     DateTime  @updatedAt
 
   marks          CinemaMark[]
+  seasonMarks    CinemaSeasonMark[]
   favoriteMovie  CinemaProfile[] @relation("CinemaFavoriteMovie")
   favoriteSeries CinemaProfile[] @relation("CinemaFavoriteSeries")
 
@@ -1423,8 +1425,8 @@ model CinemaTitle {
 model CinemaMark {
   userId    String
   titleId   String
-  /// 1–10. Звёзды Letterboxd — ×2.
-  rating    Int?
+  /// 1–10. Звёзды Letterboxd — ×2. У сериала с оценками сезонов — их среднее, поэтому дробное.
+  rating    Float?
   ratedAt   DateTime?
   watched   Boolean   @default(false)
   want      Boolean   @default(false)
@@ -1443,6 +1445,23 @@ model CinemaMark {
   @@id([userId, titleId])
   @@index([titleId])
   @@map("cinema_marks")
+}
+
+/// Оценка одного сезона сериала. Общая оценка сериала у человека — среднее
+/// по его оценённым сезонам (`rateSeasonFor` пересчитывает `cinema_marks`).
+model CinemaSeasonMark {
+  userId  String
+  titleId String
+  season  Int
+  /// 1–10.
+  rating  Int
+  ratedAt DateTime @default(now())
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title CinemaTitle @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, titleId, season])
+  @@map("cinema_season_marks")
 }
 
 /// Любимый фильм и любимый сериал. Строка на человека; её же потом прочтёт

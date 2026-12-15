@@ -110,7 +110,7 @@ export const FeedCard = forwardRef<
             <span className="flex items-baseline gap-1.5">
               <span className="ps-label text-surface/60">{t('feed.podshar')}</span>
               <span className="text-xl font-bold tabular-nums">{number(card.podshar.avg)}</span>
-              <span className="text-surface/70">{card.podshar.votes.map((v) => `${v.name.toLowerCase()} ${v.rating}`).join(' · ')}</span>
+              <span className="text-surface/70">{card.podshar.votes.map((v) => `${v.name.toLowerCase()} ${Number.isInteger(v.rating) ? v.rating : number(v.rating)}`).join(' · ')}</span>
             </span>
           ) : (
             <span className="text-surface/60">{t('feed.podsharNone')}</span>

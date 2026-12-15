@@ -3,7 +3,7 @@ import 'server-only';
 import type { Locale } from '@/i18n/routing';
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
-import { catalogNow, cinemaMembers, marksNow, type CinemaMember } from './catalog';
+import { catalogNow, cinemaMembers, marksNow, seasonCounts, type CinemaMember } from './catalog';
 import { recommend, type Mark, type RecommendInput, type Suggestion } from './engine';
 import { isSeriesKind, typeOf, type TitleType } from './genres';
 import { tasteStats } from './taste';
@@ -67,7 +67,7 @@ export function shortNames(members: CinemaMember[]): Map<string, string> {
 export function podsharOf(titleId: string, marks: readonly Mark[], names: Map<string, string>) {
   const votes = marks
     .filter((m) => m.titleId === titleId && m.rating !== null)
-    .map((m) => ({ name: names.get(m.userId) ?? '?', rating: m.rating as number }));
+    .map((m) => ({ name: names.get(m.userId) ?? '?', rating: Math.round((m.rating as number) * 10) / 10 }));
   const avg = votes.length ? votes.reduce((s, v) => s + v.rating, 0) / votes.length : null;
   return { avg, votes };
 }
@@ -152,9 +152,10 @@ function lineOf(
   row: { id: string; title: string; names: unknown; year: number | null; kind: string; genres: string[]; language: string | null; countries: string[]; originalTitle: string | null; posterPath: string | null },
   locale: Locale,
   rating: number | null,
-  podshar: number | null
+  podshar: number | null,
+  seasons = 0
 ): TitleLine {
-  return { id: row.id, name: localName(row, locale), year: row.year, type: typeOf(row), poster: row.posterPath, rating, podshar };
+  return { id: row.id, name: localName(row, locale), year: row.year, type: typeOf(row), poster: row.posterPath, rating, podshar, seasons };
 }
 
 export async function profileFor(memberId: string, viewerId: string | null, locale: Locale): Promise<ProfileView | null> {
@@ -209,11 +210,15 @@ export async function profileFor(memberId: string, viewerId: string | null, loca
     ...(profile?.favoriteMovieId ? [profile.favoriteMovieId] : []),
     ...(profile?.favoriteSeriesId ? [profile.favoriteSeriesId] : [])
   ]);
-  const rows = new Map((await prisma.cinemaTitle.findMany({ where: { id: { in: [...ids] } }, select: LINE })).map((r) => [r.id, r]));
+  const [titleRows, seasonsRated] = await Promise.all([
+    prisma.cinemaTitle.findMany({ where: { id: { in: [...ids] } }, select: LINE }),
+    seasonCounts(memberId, [...ids])
+  ]);
+  const rows = new Map(titleRows.map((r) => [r.id, r]));
   const ratingOf = new Map(own.map((m) => [m.titleId, m.rating]));
   const line = (id: string) => {
     const row = rows.get(id);
-    return row ? lineOf(row, locale, ratingOf.get(id) ?? null, podshar(id)) : null;
+    return row ? lineOf(row, locale, ratingOf.get(id) ?? null, podshar(id), seasonsRated.get(id) ?? 0) : null;
   };
   const lines = (list: { titleId: string }[]) => list.map((m) => line(m.titleId)).filter((l): l is TitleLine => l !== null);
 
