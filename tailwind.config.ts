@@ -56,6 +56,10 @@ const config: Config = {
         queasy: 'rgb(var(--queasy) / <alpha-value>)',
         // Красная кнопка сканера в питании — луч кассы, не реактор.
         laser: 'rgb(var(--laser) / <alpha-value>)',
+        // Кино: бархат занавеса на свету и в складке, золото шнура.
+        curtain: 'rgb(var(--curtain) / <alpha-value>)',
+        'curtain-deep': 'rgb(var(--curtain-deep) / <alpha-value>)',
+        'curtain-gold': 'rgb(var(--curtain-gold) / <alpha-value>)',
         // Derived, never hand-typed at call sites.
         'ink-muted': 'rgb(var(--ink) / 0.62)',
         'ink-faint': 'rgb(var(--ink) / 0.34)',

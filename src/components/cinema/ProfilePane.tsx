@@ -1,0 +1,261 @@
+import { getTranslations } from 'next-intl/server';
+
+import { Link, type Locale } from '@/i18n/routing';
+import type { CinemaMember } from '@/lib/cinema/catalog';
+import { posterUrl } from '@/lib/cinema/poster';
+import type { ProfileView, TitleLine } from '@/lib/cinema/types';
+import type { Slice } from '@/lib/cinema/taste';
+import { FavouritePicker, Unwant } from './ProfileControls';
+import { TAB } from './styles';
+
+/**
+ * Профиль вкуса — левая вкладка кино. Серверный: разбивки считаются там же,
+ * где лента, и в браузер уезжает готовая разметка, а не каталог.
+ *
+ * Профиль каждого видят все трое (`?who=<хендл>`), править — только свой,
+ * как дневник зала: кнопки здесь рисуются только хозяину, а действия ещё раз
+ * берут человека из сессии.
+ */
+export async function ProfilePane({
+  view,
+  members,
+  locale
+}: {
+  view: ProfileView | null;
+  members: CinemaMember[];
+  locale: Locale;
+}) {
+  const t = await getTranslations({ locale, namespace: 'cinema' });
+  if (!view) return <p className="mx-auto max-w-md px-6 py-16 text-center text-ink-muted">{t('profile.empty')}</p>;
+  const { stats, mine } = view;
+  const decimal = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const region = new Intl.DisplayNames([locale], { type: 'region' });
+  const language = new Intl.DisplayNames([locale], { type: 'language' });
+  const named = (fn: (code: string) => string | undefined) => (code: string) => {
+    try {
+      return (fn(code) ?? code).toLowerCase();
+    } catch {
+      return code;
+    }
+  };
+  const empty = stats.watched === 0 && view.want.length === 0 && view.liked.length === 0;
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5 sm:px-6">
+      {members.length > 1 ? (
+        <nav aria-label={t('profile.whose')} className="-mx-1 flex gap-1 overflow-x-auto px-1">
+          {members.map((m) => {
+            const on = m.id === view.member.id;
+            return (
+              <Link
+                key={m.id}
+                href={{ pathname: '/cinema', query: { tab: 'profile', who: m.handle } }}
+                aria-current={on ? 'page' : undefined}
+                className={`${TAB} ${on ? 'bg-ink text-surface' : 'bg-sunk text-ink hover:bg-rule-soft'}`}
+              >
+                {m.displayName.toLowerCase()}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold lowercase tracking-tight">{view.member.name}</h1>
+        <p className="text-sm text-ink-muted">
+          {[
+            t('profile.rated', { n: stats.rated }),
+            stats.mean !== null ? t('profile.mean', { mean: decimal(stats.mean) }) : null,
+            stats.want ? t('profile.want', { n: stats.want }) : null
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+        {!mine ? <p className="ps-label mt-1 normal-case">{t('profile.readOnly', { name: view.member.name })}</p> : null}
+      </header>
+
+      {empty ? (
+        <p className="rounded-block bg-sunk px-4 py-6 text-center text-ink-muted">{mine ? t('profile.empty') : t('profile.emptyOther', { name: view.member.name })}</p>
+      ) : null}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="ps-label">{t('profile.favourites')}</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(['movie', 'series'] as const).map((slot) => {
+            const current = view.favourites[slot];
+            return (
+              <div key={slot} className="block-card flex items-center gap-3 p-3">
+                <Thumb line={current} big />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p className="ps-label">{t(slot === 'movie' ? 'profile.favMovie' : 'profile.favSeries')}</p>
+                  <p className="truncate font-semibold">{current ? current.name : <span className="text-ink-faint">{t('profile.favEmpty')}</span>}</p>
+                  {current?.year ? <p className="text-sm text-ink-muted">{current.year}</p> : null}
+                  {mine ? <FavouritePicker slot={slot} current={current} choices={view.choices[slot]} /> : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {stats.types.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="ps-label">{t('profile.types')}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {stats.types.map((s) => (
+              <li key={s.key} className="rounded-full bg-sunk px-3 py-1.5 text-sm font-semibold lowercase">
+                {t(`typeCount.${s.key}`, { n: s.count })}
+                {s.avg !== null ? <span className="ml-1.5 font-normal text-ink-muted">{decimal(s.avg)}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {stats.rated ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="ps-label">{t('profile.histogram')}</h2>
+          <Histogram values={stats.histogram} />
+        </section>
+      ) : null}
+
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Bars title={t('profile.genres')} slices={stats.genres} label={(k) => (t.has(`genres.${k}`) ? t(`genres.${k}`) : k)} count={(n) => t('profile.count', { n })} decimal={decimal} />
+        <Bars title={t('profile.decades')} slices={stats.decades} label={(k) => t('profile.decade', { decade: k })} count={(n) => t('profile.count', { n })} decimal={decimal} />
+        <Bars title={t('profile.directors')} slices={stats.directors} label={(k) => k} count={(n) => t('profile.count', { n })} decimal={decimal} />
+        <Bars title={t('profile.cast')} slices={stats.cast} label={(k) => k} count={(n) => t('profile.count', { n })} decimal={decimal} />
+        <Bars title={t('profile.countries')} slices={stats.countries} label={named((c) => region.of(c))} count={(n) => t('profile.count', { n })} decimal={decimal} />
+        <Bars title={t('profile.languages')} slices={stats.languages} label={named((c) => language.of(c))} count={(n) => t('profile.count', { n })} decimal={decimal} />
+      </div>
+
+      {view.agreement.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="ps-label">{t('profile.agreement')}</h2>
+          <ul className="flex flex-col gap-1.5">
+            {view.agreement.map((a) => (
+              <li key={a.userId} className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+                <span className="font-semibold">
+                  {a.percent !== null ? t('profile.agreementLine', { name: a.name.toLowerCase(), percent: a.percent }) : t('profile.agreementFew', { name: a.name.toLowerCase() })}
+                </span>
+                <span className="text-ink-muted">{t('profile.agreementCommon', { n: a.common })}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <Shelf title={t('profile.best')} lines={view.best} rating={(n) => t('profile.theirs', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
+      <Shelf title={t('profile.recent')} lines={view.recent} rating={(n) => t('profile.theirs', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
+      <Shelf
+        title={t('profile.wantList')}
+        lines={view.want}
+        podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })}
+        action={mine ? (line) => <Unwant id={line.id} /> : undefined}
+      />
+      <Shelf title={t('profile.liked')} lines={view.liked} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
+    </div>
+  );
+}
+
+function Thumb({ line, big = false }: { line: TitleLine | null; big?: boolean }) {
+  const size = big ? 'h-24 w-16' : 'h-[4.5rem] w-12';
+  const src = posterUrl(line?.poster, big ? 'w185' : 'w154');
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" loading="lazy" decoding="async" className={`${size} shrink-0 rounded-[6px] bg-sunk object-cover`} />
+  ) : (
+    <span aria-hidden="true" className={`${size} grid shrink-0 place-items-center rounded-[6px] bg-ink text-lg font-bold lowercase text-surface/40`}>
+      {line?.name.slice(0, 1) ?? '·'}
+    </span>
+  );
+}
+
+function Histogram({ values }: { values: number[] }) {
+  const max = Math.max(1, ...values);
+  return (
+    <div className="flex h-28 items-end gap-1.5">
+      {values.map((v, k) => (
+        <div key={k} className="flex flex-1 flex-col items-center gap-1">
+          <span className="text-[0.6875rem] tabular-nums text-ink-muted">{v || ''}</span>
+          <div className="w-full rounded-t-[4px] bg-ink" style={{ height: `${Math.max(v ? 4 : 1, (v / max) * 72)}px`, opacity: v ? 1 : 0.15 }} />
+          <span className="text-xs font-semibold tabular-nums">{k + 1}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Bars({
+  title,
+  slices,
+  label,
+  count,
+  decimal
+}: {
+  title: string;
+  slices: Slice[];
+  label: (key: string) => string;
+  count: (n: number) => string;
+  decimal: (n: number) => string;
+}) {
+  if (slices.length === 0) return null;
+  const max = Math.max(...slices.map((s) => s.count));
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="ps-label">{title}</h2>
+      <ul className="flex flex-col gap-1.5">
+        {slices.map((s) => (
+          <li key={s.key} className="flex flex-col gap-0.5">
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="truncate font-semibold">{label(s.key)}</span>
+              <span className="shrink-0 tabular-nums text-ink-muted">
+                {count(s.count)}
+                {s.avg !== null ? ` · ${decimal(s.avg)}` : ''}
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-sunk">
+              <div className="h-full rounded-full bg-ink" style={{ width: `${(s.count / max) * 100}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Shelf({
+  title,
+  lines,
+  rating,
+  podshar,
+  action
+}: {
+  title: string;
+  lines: TitleLine[];
+  rating?: (n: number) => string;
+  podshar: (avg: number) => string;
+  action?: (line: TitleLine) => React.ReactNode;
+}) {
+  if (lines.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="ps-label">{title}</h2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {lines.map((line) => (
+          <li key={line.id} className="flex items-center gap-3 rounded-block bg-surface p-2 pr-3">
+            <Thumb line={line} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{line.name}</p>
+              <p className="truncate text-sm text-ink-muted">
+                {[line.year, rating && line.rating !== null ? rating(line.rating) : null, line.podshar !== null ? podshar(line.podshar) : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+            {action ? action(line) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

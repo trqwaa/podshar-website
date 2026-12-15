@@ -15,6 +15,7 @@ import {
   CalendarIcon,
   ChatIcon,
   DumbbellIcon,
+  FilmIcon,
   GamepadIcon,
   HomeIcon,
   NoteIcon,
@@ -231,7 +232,7 @@ export function backToPult(pathname: string): boolean {
 // ─── Порядок слоёв ──────────────────────────────────────────────────────────
 
 /** Живые разделы от самого будничного к самому редкому. */
-const ORDER = ['trains', 'calendar', 'todos', 'gym', 'games', 'home', 'patches', 'profile'];
+const ORDER = ['trains', 'calendar', 'todos', 'gym', 'cinema', 'games', 'home', 'patches', 'profile'];
 /** Будущие — от понятного всем к понятному троим. На дне — свои шутки. */
 const DEEP_ORDER = ['memes', 'gallery', 'music', 'wallOfShame', 'radar', 'geopolitics', 'traphouse', 'ballick'];
 /** Ответы свежие минуту: поезд за это время не успевает уйти незамеченным. */
@@ -245,6 +246,7 @@ const ICONS: Record<string, (p: { className?: string }) => React.ReactElement> =
   calendar: CalendarIcon,
   todos: NoteIcon,
   gym: DumbbellIcon,
+  cinema: FilmIcon,
   games: GamepadIcon,
   home: HomeIcon,
   patches: TagIcon,

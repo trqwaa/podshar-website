@@ -48,6 +48,10 @@ export const SIGNED_IN = [
   'patches',
   'assistant',
   'guide.*.here',
+  // Своё приветствие места, если есть (`guide.gym.hello`, `guide.cinema.hello`):
+  // чат открывается им, а не описанием страницы. Без этой строки оно до
+  // браузера не доезжало, и тренер в зале здоровался описанием подвала.
+  'guide.*.hello',
   'presence',
   'trains',
   'games',
@@ -77,6 +81,12 @@ export const GYM = ['gym', 'voice', 'calendar.prev', 'calendar.next', 'calendar.
  * зала ради трёх блоков ехал бы в браузер с каждой страницей настроек.
  */
 export const IMPORTS = ['gym.imports', 'gym.strong', 'gym.fatsecret', 'gym.sleep.import', 'gym.errors'] as const;
+
+/**
+ * Кино (`/cinema`, 1.80) — свой провайдер в своём layout, как у зала: лента,
+ * профиль и импорт нужны только на его странице.
+ */
+export const CINEMA = ['cinema'] as const;
 
 type Tree = { [key: string]: string | Tree };
 

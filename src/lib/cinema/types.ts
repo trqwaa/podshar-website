@@ -1,0 +1,72 @@
+/**
+ * Что кино отдаёт браузеру: карточка ленты, строка списка, профиль. Только
+ * типы — их читают и сервер, и клиентские компоненты.
+ */
+
+import type { TitleType } from './genres';
+import type { TasteStats } from './taste';
+
+/** Причина «почему тебе это», уже с именами — браузер только подставляет слова. */
+export type CardReason =
+  | { kind: 'friend'; name: string; rating: number | null; want: boolean }
+  | { kind: 'anchor'; title: string }
+  | { kind: 'audience'; title: string }
+  | { kind: 'person'; role: 'director' | 'writer' | 'cast'; name: string }
+  | { kind: 'genre'; genre: string }
+  | { kind: 'keyword'; word: string }
+  | { kind: 'country'; code: string }
+  | { kind: 'language'; code: string }
+  | { kind: 'decade'; decade: number }
+  | { kind: 'type'; type: string }
+  | { kind: 'quality'; rating: number; votes: number; source: 'imdb' | 'tmdb' }
+  | { kind: 'explore'; genre: string }
+  | { kind: 'start' };
+
+export type Card = {
+  id: string;
+  name: string;
+  original: string | null;
+  year: number | null;
+  type: TitleType;
+  kind: string;
+  genres: string[];
+  directors: string[];
+  cast: string[];
+  overview: string | null;
+  runtime: number | null;
+  seasons: number | null;
+  poster: string | null;
+  imdb: { rating: number; votes: number } | null;
+  tmdb: number | null;
+  /** Рейт подшара: среднее по тем из троих, кто оценил. */
+  podshar: { avg: number | null; votes: { name: string; rating: number }[] };
+  reasons: CardReason[];
+  explore: boolean;
+};
+
+export type TitleLine = {
+  id: string;
+  name: string;
+  year: number | null;
+  type: TitleType;
+  poster: string | null;
+  rating: number | null;
+  podshar: number | null;
+};
+
+export type ProfileView = {
+  member: { id: string; handle: string; name: string };
+  mine: boolean;
+  stats: TasteStats;
+  favourites: { movie: TitleLine | null; series: TitleLine | null };
+  best: TitleLine[];
+  recent: TitleLine[];
+  want: TitleLine[];
+  liked: TitleLine[];
+  /** Для выбора любимого: оценённое этим человеком, лучшее сверху. */
+  choices: { movie: TitleLine[]; series: TitleLine[] };
+  /** Совпадение вкусов — с именами. */
+  agreement: { userId: string; name: string; percent: number | null; common: number }[];
+};
+
+export type ImportHistory = { source: string; rows: number; saved: number; at: string; finished: boolean }[];

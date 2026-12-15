@@ -208,6 +208,9 @@ model User {
   foodEntries        FoodEntry[]
   sleepEntries       SleepEntry[]
   gymVerdicts        GymVerdict[]
+  cinemaMarks        CinemaMark[]
+  cinemaProfile      CinemaProfile?
+  cinemaImports      CinemaImport[]
   shameAuthored      ShameEntry[]        @relation("ShameAuthor")
   shameReceived      ShameEntry[]        @relation("ShameTarget")
   shameReactions     ShameReaction[]
@@ -1329,6 +1332,147 @@ model GymVerdict {
 
   @@index([userId, createdAt])
   @@map("gym_verdicts")
+}
+
+// ---------------------------------------------------------------------------
+// КИНО: podshar cinema — свой imdb и letterboxd на троих (1.80)
+//
+// Каталог общий и «подшаренный»: в нём только то, что кто-то из троих
+// импортировал или оценил, и соседи того, что зашло (рекомендации TMDB), — а не
+// весь imdb. Метки у каждого свои; видят все трое, пишет только хозяин, как
+// дневник зала. Картинок в базе нет — только путь постера у TMDB, сами
+// картинки едут через наш маршрут `/api/cinema/poster`.
+//
+// Признаки для рекомендаций (жанры, слова, люди, страна, язык, длина) лежат
+// колонками, а не одним JSON: рекомендатель грузит только их, без описаний на
+// четырёх языках (`cinema/catalog.ts`).
+// ---------------------------------------------------------------------------
+
+/// Тайтл общего каталога: фильм, сериал, аниме.
+model CinemaTitle {
+  id            String    @id @default(cuid())
+  imdbId        String?   @unique
+  /// movie | tv — у TMDB это два разных пространства номеров.
+  tmdbKind      String?
+  tmdbId        Int?
+  /// Ссылка на фильм в Letterboxd (boxd.it), если пришёл оттуда.
+  letterboxdUri String?   @unique
+  /// Для сопоставления без TMDB: название без регистра и знаков + год.
+  matchKey      String?
+  /// movie | series | mini | short | tvmovie | special — формат, не жанр.
+  kind          String
+  title         String
+  originalTitle String?
+  year          Int?
+  /// Название и описание на языках сайта: { en, ru, uk, de }. Описания — от TMDB.
+  names         Json?
+  overviews     Json?
+  /// Ключи из `cinema/genres.ts`, а не слова провайдера.
+  genres        String[]
+  keywords      String[]
+  directors     String[]
+  /// Сценаристы, у сериала — и создатели.
+  writers       String[]
+  /// Первые по титрам.
+  cast          String[]
+  /// ISO 3166-1.
+  countries     String[]
+  /// Язык оригинала, ISO 639-1.
+  language      String?
+  /// Минуты; у сериала — серия.
+  runtime       Int?
+  seasons       Int?
+  /// Франшиза у TMDB (`belongs_to_collection`), номером.
+  collection    Int?
+  posterPath    String?
+  imdbRating    Float?
+  imdbVotes     Int?
+  tmdbRating    Float?
+  tmdbVotes     Int?
+  popularity    Float?
+  /// Рекомендации TMDB по поведению его зрителей: «m123», «t456», по порядку.
+  recs          String[]
+  /// imdb | letterboxd | neighbour | pug — откуда тайтл попал в каталог.
+  source        String
+  /// Когда спрашивали TMDB; null — ещё не спрашивали.
+  enrichedAt    DateTime?
+  /// Спрашивали и не нашли: второй раз не спрашиваем.
+  tmdbMissing   Boolean   @default(false)
+  /// Соседи этого тайтла уже в каталоге.
+  expandedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  marks          CinemaMark[]
+  favoriteMovie  CinemaProfile[] @relation("CinemaFavoriteMovie")
+  favoriteSeries CinemaProfile[] @relation("CinemaFavoriteSeries")
+
+  @@unique([tmdbKind, tmdbId])
+  @@index([matchKey])
+  @@index([enrichedAt])
+  @@map("cinema_titles")
+}
+
+/// Что человек сделал с тайтлом: оценил, смотрел, хочет глянуть, «зашло» или
+/// «не зашло» в ленте. Одна строка на пару человек–тайтл: лента пишет сюда же,
+/// и журнал событий не растёт — повторный показ двигает `shows` и `shownAt`.
+model CinemaMark {
+  userId    String
+  titleId   String
+  /// 1–10. Звёзды Letterboxd — ×2.
+  rating    Int?
+  ratedAt   DateTime?
+  watched   Boolean   @default(false)
+  want      Boolean   @default(false)
+  /// Лента: like | dislike | skip. Не оценка, а «зашло / не зашло / не сейчас».
+  reaction  String?
+  reactedAt DateTime?
+  shows     Int       @default(0)
+  shownAt   DateTime?
+  /// imdb | letterboxd | feed | pug | manual — откуда пришла последняя правка.
+  source    String?
+  updatedAt DateTime  @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title CinemaTitle @relation(fields: [titleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, titleId])
+  @@index([titleId])
+  @@map("cinema_marks")
+}
+
+/// Любимый фильм и любимый сериал. Строка на человека; её же потом прочтёт
+/// система профилей сайта.
+model CinemaProfile {
+  userId           String   @id
+  favoriteMovieId  String?
+  favoriteSeriesId String?
+  updatedAt        DateTime @updatedAt
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  favoriteMovie  CinemaTitle? @relation("CinemaFavoriteMovie", fields: [favoriteMovieId], references: [id], onDelete: SetNull)
+  favoriteSeries CinemaTitle? @relation("CinemaFavoriteSeries", fields: [favoriteSeriesId], references: [id], onDelete: SetNull)
+
+  @@map("cinema_profiles")
+}
+
+/// Импорт выгрузки: сколько строк пришло и сколько легло. Строки шлёт браузер
+/// пачками — пара тысяч в одном вызове упёрлась бы в таймаут функции.
+model CinemaImport {
+  id         String    @id @default(cuid())
+  userId     String
+  /// imdb | letterboxd
+  source     String
+  rows       Int       @default(0)
+  saved      Int       @default(0)
+  skipped    Int       @default(0)
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("cinema_imports")
 }
 
 model ShameEntry {

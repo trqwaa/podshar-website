@@ -1,0 +1,243 @@
+import 'server-only';
+
+import { genresFromTmdb, type Genre, type Kind } from './genres';
+
+/**
+ * TMDB: постеры, описания на четырёх языках, люди, слова и рекомендации.
+ *
+ * Только при импорте и по действию человека — рендер сюда не ходит (правило
+ * сайта: чужой API ждала бы каждая страница). Всё нужное ложится снимком в
+ * `cinema_titles`, картинки — путём, а сами они идут через наш маршрут.
+ *
+ * Ключ — `TMDB_API_KEY`: годится и v4 «API Read Access Token» (длинный, с
+ * `eyJ`), и v3 «API Key». Нет ключа — `tmdbConfigured()` ложь, и кино живёт на
+ * том, что пришло в CSV IMDb.
+ *
+ * Один тайтл — один запрос: `append_to_response` приносит людей, слова,
+ * рекомендации, переводы и внешние номера разом.
+ */
+
+const BASE = 'https://api.themoviedb.org/3';
+const TIMEOUT_MS = 8000;
+
+export const tmdbConfigured = () => Boolean(process.env.TMDB_API_KEY?.trim());
+
+export type TmdbRef = { kind: 'movie' | 'tv'; id: number };
+export const refKey = (ref: TmdbRef) => `${ref.kind === 'movie' ? 'm' : 't'}${ref.id}`;
+
+export type TmdbTitle = {
+  ref: TmdbRef;
+  imdbId: string | null;
+  kind: Kind;
+  title: string;
+  originalTitle: string | null;
+  year: number | null;
+  names: Partial<Record<'en' | 'ru' | 'uk' | 'de', string>>;
+  overviews: Partial<Record<'en' | 'ru' | 'uk' | 'de', string>>;
+  genres: Genre[];
+  keywords: string[];
+  directors: string[];
+  writers: string[];
+  cast: string[];
+  countries: string[];
+  language: string | null;
+  runtime: number | null;
+  seasons: number | null;
+  collection: number | null;
+  posterPath: string | null;
+  rating: number | null;
+  votes: number | null;
+  popularity: number | null;
+  recs: string[];
+};
+
+type Json = Record<string, unknown>;
+
+async function get(path: string, params: Record<string, string> = {}): Promise<Json | null> {
+  const key = process.env.TMDB_API_KEY?.trim();
+  if (!key) return null;
+  const bearer = key.startsWith('eyJ');
+  const query = new URLSearchParams(bearer ? params : { ...params, api_key: key });
+  const url = `${BASE}${path}?${query}`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(url, {
+      headers: { accept: 'application/json', ...(bearer ? { authorization: `Bearer ${key}` } : {}) },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    if (res.status === 429) {
+      // Потолок TMDB — около сорока запросов в секунду с адреса. Ждём, сколько попросит.
+      const wait = Number(res.headers.get('retry-after')) || 1;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(5, wait) * 1000));
+      continue;
+    }
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`tmdb ${res.status} ${path}`);
+    return (await res.json()) as Json;
+  }
+  throw new Error(`tmdb 429 ${path}`);
+}
+
+const arr = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
+const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const yearOf = (v: unknown) => {
+  const s = str(v);
+  return s && /^\d{4}/.test(s) ? Number(s.slice(0, 4)) : null;
+};
+
+/** IMDb tt… → TMDB. Сериал с фильмом под одним номером не живут: берём то, что совпало по виду. */
+export async function findByImdb(imdbId: string, series: boolean): Promise<TmdbRef | null> {
+  const json = await get(`/find/${imdbId}`, { external_source: 'imdb_id' });
+  if (!json) return null;
+  const movie = num(arr(json.movie_results)[0]?.id);
+  const tv = num(arr(json.tv_results)[0]?.id);
+  if (series && tv) return { kind: 'tv', id: tv };
+  if (movie) return { kind: 'movie', id: movie };
+  if (tv) return { kind: 'tv', id: tv };
+  return null;
+}
+
+/**
+ * Letterboxd → TMDB по названию и году. Letterboxd сам стоит на TMDB, и
+ * название у него английское, как у TMDB, — совпадает почти всегда. Сначала
+ * строго по году премьеры, потом по любому году выхода, потом ±1 год.
+ */
+export async function searchByTitle(title: string, year: number | null, series = false): Promise<TmdbRef | null> {
+  const kind = series ? 'tv' : 'movie';
+  const yearParam = series ? 'first_air_date_year' : 'primary_release_year';
+  const tries: Record<string, string>[] = year
+    ? [{ [yearParam]: String(year) }, ...(series ? [] : [{ year: String(year) }]), {}]
+    : [{}];
+  for (const extra of tries) {
+    const json = await get(`/search/${kind}`, { query: title, include_adult: 'false', language: 'en-US', page: '1', ...extra });
+    const results = arr(json?.results);
+    const hit =
+      Object.keys(extra).length > 0
+        ? results[0]
+        : results.find((r) => {
+            const y = yearOf(series ? r.first_air_date : r.release_date);
+            return !year || (y !== null && Math.abs(y - year) <= 1);
+          });
+    const id = num(hit?.id);
+    if (id) return { kind, id };
+  }
+  return null;
+}
+
+const LANGS = ['ru', 'uk', 'de'] as const;
+
+export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {
+  const tv = ref.kind === 'tv';
+  const json = await get(`/${ref.kind}/${ref.id}`, {
+    language: 'en-US',
+    append_to_response: `${tv ? 'aggregate_credits' : 'credits'},keywords,recommendations,translations,external_ids`
+  });
+  if (!json) return null;
+
+  const title = str(tv ? json.name : json.title) ?? str(tv ? json.original_name : json.original_title);
+  if (!title) return null;
+  const original = str(tv ? json.original_name : json.original_title);
+
+  const names: TmdbTitle['names'] = { en: title };
+  const overviews: TmdbTitle['overviews'] = {};
+  const en = str(json.overview);
+  if (en) overviews.en = en;
+  const translations = arr((json.translations as Json | undefined)?.translations);
+  for (const lang of LANGS) {
+    // Немецкий — из Германии, если есть: швейцарский перевод у TMDB редок.
+    const t =
+      translations.find((x) => x.iso_639_1 === lang && (lang !== 'de' || x.iso_3166_1 === 'DE')) ??
+      translations.find((x) => x.iso_639_1 === lang);
+    const data = (t?.data ?? {}) as Json;
+    const name = str(tv ? data.name : data.title);
+    const overview = str(data.overview);
+    if (name) names[lang] = name;
+    if (overview) overviews[lang] = overview;
+  }
+
+  const credits = (json[tv ? 'aggregate_credits' : 'credits'] ?? {}) as Json;
+  const cast = arr(credits.cast)
+    .sort((a, b) => (num(a.order) ?? 99) - (num(b.order) ?? 99))
+    .map((c) => str(c.name))
+    .filter((n): n is string => Boolean(n))
+    .slice(0, 8);
+  const crew = arr(credits.crew);
+  const jobOf = (c: Json) => str(c.job) ?? str(arr(c.jobs)[0]?.job);
+  const directors = tv
+    ? []
+    : [...new Set(crew.filter((c) => jobOf(c) === 'Director').map((c) => str(c.name)).filter((n): n is string => Boolean(n)))].slice(0, 3);
+  const writers = [
+    ...new Set(
+      (tv
+        ? arr(json.created_by).map((c) => str(c.name))
+        : crew.filter((c) => ['Screenplay', 'Writer', 'Story', 'Novel'].includes(jobOf(c) ?? '')).map((c) => str(c.name))
+      ).filter((n): n is string => Boolean(n))
+    )
+  ].slice(0, 4);
+
+  const keywords = arr(((json.keywords ?? {}) as Json)[tv ? 'results' : 'keywords'])
+    .map((k) => str(k.name)?.toLowerCase())
+    .filter((k): k is string => Boolean(k))
+    .slice(0, 25);
+
+  const countries = [
+    ...new Set([
+      ...(Array.isArray(json.origin_country) ? (json.origin_country as unknown[]).map(str) : []),
+      ...arr(json.production_countries).map((c) => str(c.iso_3166_1))
+    ].filter((c): c is string => Boolean(c)))
+  ].slice(0, 3);
+
+  const recs = arr(((json.recommendations ?? {}) as Json).results)
+    .map((r) => {
+      const id = num(r.id);
+      const media = str(r.media_type) ?? ref.kind;
+      return id && (media === 'movie' || media === 'tv') ? refKey({ kind: media, id }) : null;
+    })
+    .filter((k): k is string => Boolean(k))
+    .slice(0, 20);
+
+  const runtime = tv ? num(arr(json.episode_run_time)[0] as unknown) ?? num((json.last_episode_to_air as Json | null)?.runtime) : num(json.runtime);
+  const imdbId = str(((json.external_ids ?? {}) as Json).imdb_id) ?? str(json.imdb_id);
+
+  return {
+    ref,
+    imdbId: imdbId && /^tt\d+$/.test(imdbId) ? imdbId : null,
+    kind: tv ? (str(json.type) === 'Miniseries' ? 'mini' : 'series') : 'movie',
+    title,
+    originalTitle: original && original !== title ? original : null,
+    year: yearOf(tv ? json.first_air_date : json.release_date),
+    names,
+    overviews,
+    genres: genresFromTmdb(arr(json.genres).map((g) => num(g.id)).filter((g): g is number => g !== null)),
+    keywords,
+    directors,
+    writers,
+    cast,
+    countries,
+    language: str(json.original_language),
+    runtime: runtime && runtime > 0 ? runtime : null,
+    seasons: tv ? num(json.number_of_seasons) : null,
+    collection: num(((json.belongs_to_collection ?? null) as Json | null)?.id ?? null),
+    posterPath: str(json.poster_path),
+    rating: num(json.vote_average),
+    votes: num(json.vote_count),
+    popularity: num(json.popularity),
+    recs
+  };
+}
+
+/** По `limit` за раз: TMDB держит около сорока в секунду, функция — десяток секунд. */
+export async function mapLimit<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const k = next++;
+        out[k] = await work(items[k]);
+      }
+    })
+  );
+  return out;
+}

@@ -13,6 +13,7 @@ import { getTrains } from '@/lib/trains';
 import { activeWorkout, planOf, weekdayOf } from '@/lib/gym/data';
 import { exerciseName } from '@/lib/gym/exercises';
 import { getWeather, type Condition } from '@/lib/weather';
+import { cinemaPulse } from '@/lib/cinema/views';
 
 /**
  * Что пульт пишет справа от каждого раздела: одна строка живого ответа.
@@ -83,7 +84,7 @@ export async function pultAnswers({
     hour12: false
   });
 
-  const [trains, weather, people, today, shared, mine, meta, plan, workout] = await Promise.all([
+  const [trains, weather, people, today, shared, mine, meta, plan, workout, cinema] = await Promise.all([
     within(getTrains()),
     within(getWeather()),
     within(listPresence()),
@@ -92,7 +93,8 @@ export async function pultAnswers({
     userId ? within(boardNotes(userId, false)) : null,
     within(brawlMeta()),
     userId ? within(planOf(userId)) : null,
-    userId ? within(activeWorkout(userId)) : null
+    userId ? within(activeWorkout(userId)) : null,
+    userId ? within(cinemaPulse(userId, locale)) : null
   ]);
 
   const answers: PultAnswers = {};
@@ -172,6 +174,16 @@ export async function pultAnswers({
   else if (plan) {
     const day = plan.find((d) => d.weekday === weekdayOf(dayKey(new Date(now))) && d.items.length > 0);
     answers.gym = plan.length === 0 ? t('gymNoPlan') : day ? t('gymToday', { title: day.title || exerciseName(day.items[0].exercise, locale) }) : t('gymRest');
+  }
+
+  // Кино — что недавно оценил кто-то из своих, иначе сколько в каталоге.
+  if (cinema) {
+    answers.cinema =
+      'title' in cinema
+        ? t('cinemaRated', { name: cinema.name, title: cinema.title, rating: cinema.rating })
+        : cinema.catalog
+          ? t('cinemaCatalog', { n: cinema.catalog })
+          : t('cinemaEmpty');
   }
 
   const top = meta?.tier[0];

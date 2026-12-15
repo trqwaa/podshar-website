@@ -213,3 +213,80 @@ export function ChatIcon(props: IconProps) {
     </Frame>
   );
 }
+
+/** Хлопушка — кино. */
+export function FilmIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M2.4 6.4h11.2v6.4a.8.8 0 0 1-.8.8H3.2a.8.8 0 0 1-.8-.8z" />
+      <path d="m2.4 6.4-.4-2.3a.8.8 0 0 1 .6-.9l9.6-1.7a.8.8 0 0 1 .9.6l.3 1.6z" />
+      <path d="m5.2 2.9 1.3 2.6M8.6 2.3l1.3 2.6" />
+    </Frame>
+  );
+}
+
+/** Сердце — зашло. */
+export function HeartIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M8 13.4S2.2 10 2.2 6.1A2.9 2.9 0 0 1 8 4.8a2.9 2.9 0 0 1 5.8 1.3C13.8 10 8 13.4 8 13.4Z" />
+    </Frame>
+  );
+}
+
+/** Перечёркнутый круг — не зашло. */
+export function NopeIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <circle cx="8" cy="8" r="5.6" />
+      <path d="m4 12 8-8" />
+    </Frame>
+  );
+}
+
+/** Глаз — смотрел. */
+export function EyeIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M1.6 8S4 3.6 8 3.6 14.4 8 14.4 8 12 12.4 8 12.4 1.6 8 1.6 8Z" />
+      <circle cx="8" cy="8" r="2" />
+    </Frame>
+  );
+}
+
+/** Закладка с плюсом — хочу глянуть. */
+export function SaveIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M4 2.4h8v11.2L8 10.8l-4 2.8z" />
+      <path d="M8 5v3.4M6.3 6.7h3.4" />
+    </Frame>
+  );
+}
+
+/** Стрелка вниз — дальше. */
+export function DownIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M8 2.6v10.8M3.6 9 8 13.4 12.4 9" />
+    </Frame>
+  );
+}
+
+/** Звезда — оценка. */
+export function StarIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="m8 2 1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2l-3.6 1.9.7-4-2.9-2.8 4-.6z" />
+    </Frame>
+  );
+}
+
+/** Стрелка вверх в лоток — загрузить файл. */
+export function UploadIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M8 10.4V2.6M4.8 5.6 8 2.4l3.2 3.2M2.6 10.4v2.4a.8.8 0 0 0 .8.8h9.2a.8.8 0 0 0 .8-.8v-2.4" />
+    </Frame>
+  );
+}
