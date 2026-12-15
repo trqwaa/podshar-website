@@ -390,9 +390,15 @@ export async function enrichFor(userId: string, limit = ENRICH_BATCH): Promise<{
       }
       await applyTmdb(t.id, d);
     } catch (error) {
-      // Сбой сети — не «не нашли»: тайтл остаётся недотянутым и попадёт в
-      // следующую пачку. Браузер перестаёт звать, если пачки не двигают счёт.
-      console.warn('[podshar] cinema enrich:', t.id, error instanceof Error ? error.message : error);
+      // Сбой сети или TMDB — не «не нашли»: тайтл остаётся недотянутым и
+      // попадёт в следующую пачку, а браузер перестаёт звать, если пачки не
+      // двигают счёт. Любая другая ошибка — на нашей стороне, и повторять её
+      // бесполезно: тайтл помечается ненайденным, иначе он вечно стоял бы
+      // первым в очереди.
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn('[podshar] cinema enrich:', t.id, message);
+      const transient = error instanceof TypeError || (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) || /^tmdb \d/.test(message);
+      if (!transient) await prisma.cinemaTitle.update({ where: { id: t.id }, data: { enrichedAt: new Date(), tmdbMissing: true } }).catch(() => undefined);
     }
   });
 

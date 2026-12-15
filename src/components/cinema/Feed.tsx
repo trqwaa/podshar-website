@@ -219,6 +219,7 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
         ) : (
           <p className="ps-label animate-pulse">{t('loading')}</p>
         )}
+        <p className="ps-label hidden normal-case sm:block">{t('keys')}</p>
         <p className="ps-label normal-case text-ink-faint">{attribution}</p>
       </div>
 

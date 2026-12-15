@@ -17,6 +17,12 @@
  *   npx tsx scripts/cinema-bench.ts --dump <файл.json>   снять базу в файл
  *   npx tsx scripts/cinema-bench.ts --from <файл.json>   мерить по снимку
  *   npx tsx scripts/cinema-bench.ts --explain <хендл>     топ ленты с разложением
+ *   npx tsx scripts/cinema-bench.ts --from <файл> --tune  подбор весов покоординатно
+ *
+ * Подбор весов — спуском по одной ручке за раз (три значения на ручку, два
+ * круга), а не перебором: людей трое, и полный перебор нашёл бы шум. Новые
+ * веса брать, только если выигрыш заметный (больше 0.02 NDCG) и есть у
+ * каждого из троих, а не у одного.
  *
  * Снимки и отчёты по живым выгрузкам троих — только в scratchpad сессии, не в
  * репозиторий: он публичный.
@@ -176,6 +182,43 @@ function evaluate(snapshot: Snapshot, method: Ranker, folds = 5): { all: Score; 
   return { all: all.n ? { hr: all.hr / all.n, recall: all.recall / all.n, ndcg: all.ndcg / all.n, n: all.n } : all, perUser };
 }
 
+type Setting = { weights: Weights; knobs: Knobs };
+
+function tune(snapshot: Snapshot) {
+  const ndcg = (setting: Setting) => evaluate(snapshot, engine(setting.weights, setting.knobs));
+  let best: Setting = { weights: { ...DEFAULT_WEIGHTS }, knobs: { ...DEFAULT_KNOBS } };
+  const start = ndcg(best);
+  let score = start.all.ndcg;
+  console.log(`start: NDCG ${score.toFixed(3)} — ${[...start.perUser.entries()].map(([h, s]) => `${h} ${s.ndcg.toFixed(2)}`).join(', ')}`);
+  const knobs: { name: string; get: (s: Setting) => number; set: (s: Setting, v: number) => Setting; factors: number[] }[] = [
+    ...(['content', 'near', 'audience', 'friends', 'quality', 'pop', 'pool'] as const).map((key) => ({
+      name: key,
+      get: (s: Setting) => s.weights[key],
+      set: (s: Setting, v: number) => ({ ...s, weights: { ...s.weights, [key]: v } }),
+      factors: [0.5, 1.5]
+    })),
+    { name: 'affinity', get: (s) => s.knobs.affinity, set: (s, v) => ({ ...s, knobs: { ...s.knobs, affinity: v } }), factors: [0.5, 2] },
+    { name: 'idfPower', get: (s) => s.knobs.idfPower, set: (s, v) => ({ ...s, knobs: { ...s.knobs, idfPower: v } }), factors: [0.5, 1.6] }
+  ];
+  for (let round = 0; round < 2; round++) {
+    for (const knob of knobs) {
+      const base = knob.get(best);
+      for (const f of knob.factors) {
+        const value = base === 0 ? f - 0.5 : +(base * f).toFixed(3);
+        const candidate = knob.set(best, value);
+        const r = ndcg(candidate);
+        if (r.all.ndcg > score + 0.002) {
+          score = r.all.ndcg;
+          best = candidate;
+          console.log(`  ${knob.name} ${base} → ${value}: NDCG ${score.toFixed(3)} — ${[...r.perUser.entries()].map(([h, s]) => `${h} ${s.ndcg.toFixed(2)}`).join(', ')}`);
+        }
+      }
+    }
+  }
+  console.log(`best: NDCG ${score.toFixed(3)} (was ${start.all.ndcg.toFixed(3)})`);
+  console.log(JSON.stringify(best));
+}
+
 function explain(snapshot: Snapshot, handle: string) {
   const cat = buildCatalog(snapshot.titles);
   const member = snapshot.members.find((m) => m.handle === handle);
@@ -198,6 +241,10 @@ async function main() {
   if (dump) {
     writeFileSync(dump, JSON.stringify(snapshot));
     console.log(`snapshot: ${snapshot.titles.length} titles, ${snapshot.marks.length} marks → ${dump}`);
+    return;
+  }
+  if (args.includes('--tune')) {
+    tune(snapshot);
     return;
   }
   const who = flag('--explain');

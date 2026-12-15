@@ -101,6 +101,7 @@ export function parseImdb(text: string): Parsed {
   const head = header(first ?? []);
   const at = {
     id: col(head, 'const'),
+    position: col(head, 'position'),
     rating: col(head, 'your rating'),
     rated: col(head, 'date rated', 'created', /date added/),
     title: col(head, 'title'),
@@ -116,7 +117,10 @@ export function parseImdb(text: string): Parsed {
   };
   if (at.id < 0 || at.title < 0) return { source: 'imdb', rows: [], skipped: body.length, counts: tally([]) };
 
-  const watchlist = at.rating < 0;
+  // Список (Watchlist и любой свой) — с «Position»; у оценок её нет. Новая
+  // выгрузка списка несёт и «Your Rating», пустую у непросмотренного: строка
+  // с оценкой — просмотрено, без неё — «хочу глянуть».
+  const list = at.position >= 0 || at.rating < 0;
   const rows: ImportRow[] = [];
   let skipped = 0;
   for (const row of body) {
@@ -127,19 +131,21 @@ export function parseImdb(text: string): Parsed {
       skipped += 1;
       continue;
     }
-    const rating = int(cell(row, at.rating));
+    const raw = int(cell(row, at.rating));
+    const rating = raw && raw >= 1 && raw <= 10 ? raw : undefined;
     const year = int(cell(row, at.year)) ?? int(cell(row, at.released).slice(0, 4));
     const original = cell(row, at.original);
+    const seen = rating !== undefined || !list;
     rows.push({
       imdbId,
       title,
       originalTitle: original && original !== title ? original : undefined,
       year,
       kind,
-      rating: rating && rating >= 1 && rating <= 10 ? rating : undefined,
+      rating,
       ratedAt: day(cell(row, at.rated)),
-      watched: !watchlist,
-      want: watchlist,
+      watched: seen,
+      want: !seen,
       genres: genresFromImdb(cell(row, at.genres)),
       directors: cell(row, at.directors)
         .split(',')
