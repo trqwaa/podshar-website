@@ -6,6 +6,7 @@ import { guestModeAllowed } from '@/lib/auth/config';
 import { readSession } from '@/lib/auth/session';
 import { buildBrief } from '@/lib/assistant/brief';
 import { diaryNow } from '@/lib/assistant/gym';
+import { tasteNow } from '@/lib/assistant/cinema';
 import { answerWithoutModel } from '@/lib/assistant/fallback';
 import { modelConfigured, streamPodshar, type Turn } from '@/lib/assistant/model';
 import { withinDailyLimit } from '@/lib/assistant/quota';
@@ -97,13 +98,17 @@ export async function POST(request: Request) {
           // базы) дневника не имеет.
           const coach = here.id === 'gym';
           const diary = coach && who !== 'dev' ? await diaryNow(who, locale) : null;
-          const brief = await buildBrief({ locale, member, here, coach, diary });
+          // В кино — киношник: сводка вкуса и верх ленты едут сразу, как дневник в зале.
+          const cinema = here.id === 'cinema';
+          const taste = cinema && who !== 'dev' ? await tasteNow(who, locale) : null;
+          const brief = await buildBrief({ locale, member, here, coach, cinema, diary, taste });
           for await (const piece of streamPodshar({
             brief,
             history: history as Turn[],
             message,
             locale,
             coach,
+            cinema,
             // The same identity the quota is counted against, and the only one
             // a private-board lookup will read. In guest mode it is 'dev',
             // which owns nothing and therefore sees nothing.

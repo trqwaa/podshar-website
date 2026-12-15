@@ -43,6 +43,7 @@ export function CinemaApp({
 }) {
   const t = useTranslations('cinema');
   const [tab, setTabState] = useState<CinemaTab>(initialTab);
+  // Въезжает вкладка только при переключении: на первой загрузке раздел уже на месте.
   const [from, setFrom] = useState(0);
   const root = useRef<HTMLDivElement | null>(null);
   const bar = useRef<HTMLDivElement | null>(null);
@@ -145,7 +146,7 @@ export function CinemaApp({
             role="tabpanel"
             aria-labelledby={`cinema-tab-${key}`}
             hidden={tab !== key}
-            className={tab === key ? 'cinema-in flex flex-1 flex-col' : undefined}
+            className={tab === key ? `${from ? 'cinema-in ' : ''}flex flex-1 flex-col` : undefined}
             style={{ '--from': `${from * 28}px` } as React.CSSProperties}
           >
             {panes[key]}

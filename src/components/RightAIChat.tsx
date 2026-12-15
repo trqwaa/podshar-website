@@ -870,8 +870,10 @@ function ChatBody({
         ? tGuide(`${here.id}.hello`)
         : tGuide(`${here.id}.here`)
       : t('intro');
-  // В зале он тренер: пишет в дневник, а не только водит по страницам.
+  // В зале он тренер: пишет в дневник, а не только водит по страницам. В кино —
+  // киношник: советует, что глянуть, и пишет в «хочу глянуть».
   const coach = pathname.startsWith('/gym');
+  const cinema = pathname.startsWith('/cinema');
 
   // Reseed whenever that line changes — a new language, or a new page. It also
   // clears the log, which is the right trade while there is exactly one page to
@@ -1090,7 +1092,7 @@ function ChatBody({
         <AssistantAvatar className="h-9 w-9" />
         <div className="min-w-0 flex-1">
           <p className="text-base font-semibold text-ink">{t('name')}</p>
-          <p className="ps-label">{free ? t('roleFree') : coach ? t('roleCoach') : t('role')}</p>
+          <p className="ps-label">{free ? t('roleFree') : coach ? t('roleCoach') : cinema ? t('roleCinema') : t('role')}</p>
         </div>
 
         {/* The grip.
@@ -1194,8 +1196,8 @@ function ChatBody({
               }
             }}
             rows={1}
-            placeholder={coach ? t('placeholderCoach') : t('placeholder')}
-            aria-label={coach ? t('placeholderCoach') : t('placeholder')}
+            placeholder={coach ? t('placeholderCoach') : cinema ? t('placeholderCinema') : t('placeholder')}
+            aria-label={coach ? t('placeholderCoach') : cinema ? t('placeholderCinema') : t('placeholder')}
             // 16px on a phone, 15 from `sm` up. Under 16, Safari on an iPhone
             // zooms the whole page in the moment the field is tapped and leaves
             // it zoomed — after which the page drags sideways. The one-row height

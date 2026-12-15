@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { Locale } from '@/i18n/routing';
 import { ALL_PLACES } from '@/lib/navigation';
 import type { Brief } from '@/lib/assistant/brief';
+import { CINEMA_LOOKUP_TOOLS, CINEMA_WRITE_TOOLS, isCinemaLookup, isCinemaWrite, runCinemaLookup, runCinemaWrite } from '@/lib/assistant/cinema';
 import { GYM_LOOKUP_TOOLS, GYM_WRITE_TOOLS, isGymLookup, isGymWrite, runGymLookup, runGymWrite } from '@/lib/assistant/gym';
 import { LOOKUP_TOOLS, isLookup, runLookup } from '@/lib/assistant/lookup';
 import { WRITE_TOOLS, isWrite, runWrite } from '@/lib/assistant/write';
@@ -60,7 +61,7 @@ const NAVIGATE: Anthropic.Beta.BetaTool = {
   strict: true
 };
 
-/** Everything he has on every page. The gym adds its own on top (`coach`). */
+/** Everything he has on every page. The gym and the cinema add their own on top (`coach`, `cinema`). */
 const SITE_TOOLS = [NAVIGATE, ...LOOKUP_TOOLS, ...WRITE_TOOLS];
 
 /**
@@ -314,6 +315,7 @@ export async function* streamPodshar({
   message,
   locale,
   coach,
+  cinema = false,
   userId
 }: {
   brief: Brief;
@@ -327,6 +329,12 @@ export async function* streamPodshar({
    * часового кеша вдвое дороже обычного ввода.
    */
   coach: boolean;
+  /**
+   * Страница кино: мопс-киношник со своими инструментами — вкус, лента,
+   * свои, поиск, «хочу глянуть». Кеш — на пять минут, как на сайте: в кино
+   * спрашивают «что глянуть» парой вопросов подряд, а не час.
+   */
+  cinema?: boolean;
   /**
    * Whose private board a `board` lookup is allowed to read.
    *
@@ -384,7 +392,11 @@ export async function* streamPodshar({
       // charge on every turn. What the tools *return* is another matter — that
       // goes in `messages`, past the breakpoint, which is the whole reason the
       // lookups exist instead of the data being pasted into the brief.
-      tools: coach ? [...SITE_TOOLS, ...GYM_LOOKUP_TOOLS, ...GYM_WRITE_TOOLS] : SITE_TOOLS,
+      tools: coach
+        ? [...SITE_TOOLS, ...GYM_LOOKUP_TOOLS, ...GYM_WRITE_TOOLS]
+        : cinema
+          ? [...SITE_TOOLS, ...CINEMA_LOOKUP_TOOLS, ...CINEMA_WRITE_TOOLS]
+          : SITE_TOOLS,
       messages: turns
     });
 
@@ -402,8 +414,8 @@ export async function* streamPodshar({
     // panel was rendered before it did, so the browser is told to fetch it again
     // — a meal the pug just logged that is not on the screen reads as a lie.
     let wrote = false;
-    const reads = (name: string) => isLookup(name) || isGymLookup(name);
-    const writesTo = (name: string) => isWrite(name) || isGymWrite(name);
+    const reads = (name: string) => isLookup(name) || isGymLookup(name) || isCinemaLookup(name);
+    const writesTo = (name: string) => isWrite(name) || isGymWrite(name) || isCinemaWrite(name);
 
     for (let step = 0; step < MAX_STEPS; step += 1) {
       const stream = ask(turns);
@@ -449,7 +461,11 @@ export async function* streamPodshar({
       // same day of the food diary would each count the day's entries before
       // the other had added its own, and the daily ceiling would let both in.
       const write = async (name: string, input: unknown) => {
-        const said = isGymWrite(name) ? await runGymWrite(name, input, userId, locale) : await runWrite(name, input, userId);
+        const said = isGymWrite(name)
+          ? await runGymWrite(name, input, userId, locale)
+          : isCinemaWrite(name)
+            ? await runCinemaWrite(name, input, userId, locale)
+            : await runWrite(name, input, userId);
         // The openings of the success lines in `write.ts` and `gym.ts`; every
         // refusal there starts lowercase with what did not happen.
         if (/^(Pinned|Put in|Saved|Goal added|The board now|Logged|Added to|Removed)/.test(said)) wrote = true;
@@ -468,7 +484,9 @@ export async function* streamPodshar({
             ? asData(await runLookup(call.name, call.input, userId))
             : isGymLookup(call.name)
               ? asData(await runGymLookup(call.name, call.input, userId, locale))
-              : writesTo(call.name)
+              : isCinemaLookup(call.name)
+                ? asData(await runCinemaLookup(call.name, call.input, userId, locale))
+                : writesTo(call.name)
                 ? allowed
                   ? await write(call.name, call.input)
                   : `not written: ${MAX_WRITES} things per message is the limit. Say which ones you did write, and that the rest did not go in.`

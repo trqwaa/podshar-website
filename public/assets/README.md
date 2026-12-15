@@ -25,3 +25,11 @@ Or with ImageMagick, if the source is already centred:
 
 The component uses `object-center`. If a future crop is loose or off-centre,
 fix the file rather than reaching for an offset anchor in CSS.
+
+## podshar-cinema.webp
+
+The pug on the cinema page (1.80): the film advisor. For now the same hooded
+pug as `podshar-avatar.webp`; NellleT will send a photo of his own. Replace
+the file, same rules — 256x256 WebP, square, tight on the head — and change
+no code. If it goes missing, `AssistantAvatar` falls back to
+`podshar-avatar.webp`, then to the stroke mark.

@@ -160,12 +160,13 @@ export async function ProfilePane({
 function Thumb({ line, big = false }: { line: TitleLine | null; big?: boolean }) {
   const size = big ? 'h-24 w-16' : 'h-[4.5rem] w-12';
   const src = posterUrl(line?.poster, big ? 'w185' : 'w154');
+  if (!line) return <span aria-hidden="true" className={`${size} shrink-0 rounded-[6px] border-2 border-dashed border-rule`} />;
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={src} alt="" loading="lazy" decoding="async" className={`${size} shrink-0 rounded-[6px] bg-sunk object-cover`} />
   ) : (
     <span aria-hidden="true" className={`${size} grid shrink-0 place-items-center rounded-[6px] bg-ink text-lg font-bold lowercase text-surface/40`}>
-      {line?.name.slice(0, 1) ?? '·'}
+      {line.name.slice(0, 1)}
     </span>
   );
 }
