@@ -1976,7 +1976,12 @@
       "loading": "suche aus",
       "failed": "nicht gespeichert — nochmal tippen",
       "keys": "↑↓ blättern · l gefällt · d nichts für mich · w merken · r bewerten",
-      "card": "Karte {n} von {total}"
+      "card": "Karte {n} von {total}",
+      "trailer": "Trailer: {name}",
+      "soundOn": "mit ton",
+      "soundOff": "ohne ton",
+      "soundOnLabel": "Trailer-Ton einschalten",
+      "soundOffLabel": "Trailer-Ton ausschalten"
     },
     "reasons": {
       "friend": "{name} gibt {rating}",
@@ -2045,7 +2050,9 @@
       "theirs": "wertung {n}",
       "podshar": "podshar {avg}",
       "unwant": "entfernen",
-      "unwantLabel": "Von der Merkliste entfernen"
+      "unwantLabel": "Von der Merkliste entfernen",
+      "wantEmpty": "noch leer. tipp im feed auf «merken» oder sag dem mops «füg … hinzu» — alles landet hier",
+      "wantEmptyOther": "hier ist noch nichts"
     },
     "import": {
       "lead": "wirf einen export rein — bewertungen landen im profil und im feed. ein zweiter import aktualisiert statt zu verdoppeln",

@@ -346,6 +346,8 @@ function tmdbFields(d: TmdbTitle, before: { kind: string; genres: string[]; dire
     seasons: d.seasons,
     collection: d.collection,
     posterPath: d.posterPath,
+    backdropPath: d.backdropPath,
+    trailer: d.trailer,
     tmdbRating: d.rating,
     tmdbVotes: d.votes,
     popularity: d.popularity,

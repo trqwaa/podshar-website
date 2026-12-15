@@ -45,6 +45,8 @@ const CARD = {
   runtime: true,
   seasons: true,
   posterPath: true,
+  backdropPath: true,
+  trailer: true,
   imdbRating: true,
   imdbVotes: true,
   tmdbRating: true
@@ -111,6 +113,8 @@ export async function cardsOf(picks: Suggestion[], locale: Locale, marks: readon
         runtime: row.runtime,
         seasons: row.seasons,
         poster: row.posterPath,
+        backdrop: row.backdropPath,
+        trailer: row.trailer,
         imdb: row.imdbRating && row.imdbVotes ? { rating: row.imdbRating, votes: row.imdbVotes } : null,
         tmdb: row.tmdbRating,
         podshar: podsharOf(row.id, marks, names),

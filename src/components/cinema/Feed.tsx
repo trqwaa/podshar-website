@@ -34,6 +34,8 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
   const [rating, setRating] = useState<{ card: Card; index: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Звук включил раз — остаётся на следующих карточках, как в тиктоке.
+  const [muted, setMuted] = useState(true);
   const [exhausted, setExhausted] = useState(initial.length === 0);
   const nodes = useRef(new Map<string, HTMLElement>());
   /** Что уже было на экране в этот заход — сервер такое не повторит. */
@@ -198,6 +200,9 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
           done={done[card.id]}
           myRating={ratings[card.id]}
           busy={busy === card.id}
+          active={index === current}
+          muted={muted}
+          onMute={() => setMuted((m) => !m)}
           onAct={(verb) => void act(index, verb)}
         />
       ))}

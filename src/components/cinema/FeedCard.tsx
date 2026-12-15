@@ -4,6 +4,7 @@ import { forwardRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { EyeIcon, HeartIcon, NopeIcon, SaveIcon, DownIcon } from '@/components/Icons';
+import { Trailer } from './Trailer';
 import { posterUrl } from '@/lib/cinema/poster';
 import type { Card, CardReason } from '@/lib/cinema/types';
 
@@ -26,13 +27,18 @@ export const FeedCard = forwardRef<
     done?: Done;
     myRating?: number;
     busy: boolean;
+    /** Карточка на экране: только у неё играет трейлер. */
+    active: boolean;
+    muted: boolean;
+    onMute: () => void;
     onAct: (verb: FeedVerb) => void;
   }
->(function FeedCard({ card, index, total, done, myRating, busy, onAct }, ref) {
+>(function FeedCard({ card, index, total, done, myRating, busy, active, muted, onMute, onAct }, ref) {
   const t = useTranslations('cinema');
   const locale = useLocale();
   const [open, setOpen] = useState(false);
   const poster = posterUrl(card.poster, 'w500');
+  const backdrop = posterUrl(card.backdrop, 'w1280');
   const number = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
   const meta = [
@@ -46,33 +52,51 @@ export const FeedCard = forwardRef<
       ref={ref}
       data-card={card.id}
       aria-label={t('feed.card', { n: index + 1, total })}
-      className="relative mx-auto w-full max-w-[34rem] snap-start snap-always overflow-hidden bg-ink text-surface sm:my-3 sm:rounded-block"
+      className="relative mx-auto w-full max-w-[40rem] snap-start snap-always overflow-hidden bg-ink text-surface sm:my-3 sm:rounded-block lg:max-w-6xl"
       style={{
         height: 'calc(100dvh - var(--cinema-top, 69px) - var(--cinema-tabs, 52px))',
         scrollMarginTop: 'calc(var(--cinema-top, 69px) + var(--cinema-tabs, 52px))'
       }}
     >
+      {/* Под трейлером: на большом экране широкий кадр, на телефоне постер. */}
+      {backdrop ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={backdrop} alt="" loading={index < 2 ? 'eager' : 'lazy'} decoding="async" draggable={false} className="absolute inset-0 hidden h-full w-full select-none object-cover lg:block" />
+      ) : null}
       {poster ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={poster}
           srcSet={`${posterUrl(card.poster, 'w342')} 342w, ${poster} 500w, ${posterUrl(card.poster, 'w780')} 780w`}
-          sizes="(min-width: 640px) 34rem, 100vw"
+          sizes="(min-width: 640px) 40rem, 100vw"
           alt=""
           loading={index < 2 ? 'eager' : 'lazy'}
           decoding="async"
           draggable={false}
-          className="absolute inset-0 h-full w-full select-none object-cover"
+          className={`absolute inset-0 h-full w-full select-none object-cover ${backdrop ? 'lg:hidden' : ''}`}
         />
       ) : (
         <p aria-hidden="true" className="absolute inset-x-4 top-6 line-clamp-4 break-words text-[clamp(3rem,16vw,6rem)] font-bold lowercase leading-[0.9] tracking-tight text-surface/10">
           {card.name}
         </p>
       )}
+      {active && card.trailer ? <Trailer key={card.trailer} videoKey={card.trailer} muted={muted} title={t('feed.trailer', { name: card.name })} /> : null}
+      {card.trailer ? (
+        <button
+          type="button"
+          data-no-swipe=""
+          onClick={onMute}
+          aria-pressed={!muted}
+          aria-label={muted ? t('feed.soundOnLabel') : t('feed.soundOffLabel')}
+          className="ps-press absolute right-3 top-3 z-10 rounded-full bg-ink/55 px-3 py-1.5 text-xs font-semibold lowercase text-surface hover:bg-ink/75"
+        >
+          {muted ? t('feed.soundOn') : t('feed.soundOff')}
+        </button>
+      ) : null}
       {/* Затемнение снизу — чтобы буквы читались на любом постере. Градиент, не тень. */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink from-10% via-ink/80 via-45% to-ink/0 to-80%" />
 
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4 pb-6 pr-[4.75rem] sm:p-6 sm:pr-24">
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4 pb-6 pr-[4.75rem] sm:p-6 sm:pr-24 lg:max-w-3xl lg:p-10 lg:pr-10">
         <p className="ps-label text-surface/70">
           {card.explore ? <span className="mr-2 rounded-full bg-surface/15 px-2 py-0.5 text-surface">{t('feed.explore')}</span> : null}
           {meta.join(' · ')}

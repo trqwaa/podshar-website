@@ -41,9 +41,9 @@ export async function ProfilePane({
   const empty = stats.watched === 0 && view.want.length === 0 && view.liked.length === 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5 sm:px-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 sm:px-6 lg:px-8">
       {members.length > 1 ? (
-        <nav aria-label={t('profile.whose')} className="-mx-1 flex gap-1 overflow-x-auto px-1">
+        <nav aria-label={t('profile.whose')} className="-mx-1 flex gap-2 overflow-x-auto px-1 sm:gap-3">
           {members.map((m) => {
             const on = m.id === view.member.id;
             return (
@@ -98,6 +98,22 @@ export async function ProfilePane({
         </div>
       </section>
 
+      {/* «Хочу глянуть» — сразу под любимым: сюда падает всё, что отмечено в
+          ленте и у мопса, и это то, за чем в профиль приходят чаще всего. */}
+      <section className="flex flex-col gap-2">
+        <h2 className="ps-label">
+          {t('profile.wantList')}
+          {view.want.length ? <span className="ml-2 text-ink">{view.want.length}</span> : null}
+        </h2>
+        {view.want.length ? null : <p className="rounded-block border-2 border-dashed border-rule px-4 py-3 text-sm text-ink-muted">{mine ? t('profile.wantEmpty') : t('profile.wantEmptyOther')}</p>}
+        <Shelf
+          title=""
+          lines={view.want}
+          podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })}
+          action={mine ? (line) => <Unwant id={line.id} /> : undefined}
+        />
+      </section>
+
       {stats.types.length ? (
         <section className="flex flex-col gap-2">
           <h2 className="ps-label">{t('profile.types')}</h2>
@@ -119,7 +135,7 @@ export async function ProfilePane({
         </section>
       ) : null}
 
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <Bars title={t('profile.genres')} slices={stats.genres} label={(k) => (t.has(`genres.${k}`) ? t(`genres.${k}`) : k)} count={(n) => t('profile.count', { n })} decimal={decimal} />
         <Bars title={t('profile.decades')} slices={stats.decades} label={(k) => t('profile.decade', { decade: k })} count={(n) => t('profile.count', { n })} decimal={decimal} />
         <Bars title={t('profile.directors')} slices={stats.directors} label={(k) => k} count={(n) => t('profile.count', { n })} decimal={decimal} />
@@ -146,12 +162,6 @@ export async function ProfilePane({
 
       <Shelf title={t('profile.best')} lines={view.best} rating={(n) => t('profile.theirs', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
       <Shelf title={t('profile.recent')} lines={view.recent} rating={(n) => t('profile.theirs', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
-      <Shelf
-        title={t('profile.wantList')}
-        lines={view.want}
-        podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })}
-        action={mine ? (line) => <Unwant id={line.id} /> : undefined}
-      />
       <Shelf title={t('profile.liked')} lines={view.liked} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
     </div>
   );
@@ -240,8 +250,8 @@ function Shelf({
   if (lines.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="ps-label">{title}</h2>
-      <ul className="grid gap-2 sm:grid-cols-2">
+      {title ? <h2 className="ps-label">{title}</h2> : null}
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {lines.map((line) => (
           <li key={line.id} className="flex items-center gap-3 rounded-block bg-surface p-2 pr-3">
             <Thumb line={line} />

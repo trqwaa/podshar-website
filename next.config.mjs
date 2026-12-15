@@ -86,7 +86,11 @@ const BUILD = buildInfo();
 const SECURITY_HEADERS = [
   {
     key: 'Content-Security-Policy',
-    value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    // frame-src (1.80): чужие фреймы — только плеер YouTube без кук, для
+    // трейлеров в ленте кино. Видео гнать через наш сервер — гигабайты
+    // трафика; это единственное осознанное исключение из «браузер в чужие CDN
+    // не ходит», с согласия владельца. Других фреймов на сайте нет.
+    value: "frame-ancestors 'none'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'self'; form-action 'self'; object-src 'none'"
   },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'same-origin' },

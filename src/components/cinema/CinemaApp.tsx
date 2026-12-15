@@ -121,7 +121,9 @@ export function CinemaApp({
           className="sticky z-20 flex justify-center border-b border-rule-soft bg-canvas px-3 py-2"
           style={{ top: 'var(--cinema-top, 69px)' }}
         >
-          <div role="tablist" aria-label={t('tabsLabel')} className="flex gap-1 rounded-full bg-sunk p-1">
+          {/* Отдельные таблетки с воздухом между ними, а не одна плитка: слипшиеся
+              вкладки на десктопе смотрелись тесно (NellleT, 15 декабря 2026). */}
+          <div role="tablist" aria-label={t('tabsLabel')} className="flex w-full max-w-md justify-between gap-2 sm:max-w-lg sm:justify-center sm:gap-6">
             {TABS.map((key) => (
               <button
                 key={key}
@@ -131,7 +133,7 @@ export function CinemaApp({
                 aria-selected={tab === key}
                 aria-controls={`cinema-pane-${key}`}
                 onClick={() => setTab(key)}
-                className={`${TAB} ${tab === key ? 'bg-ink text-surface' : 'text-ink hover:bg-rule-soft'}`}
+                className={`${TAB} flex-1 sm:flex-none sm:px-8 ${tab === key ? 'bg-ink text-surface' : 'bg-sunk text-ink hover:bg-rule-soft'}`}
               >
                 {t(`tabs.${key}`)}
               </button>
@@ -153,7 +155,7 @@ export function CinemaApp({
           </section>
         ))}
 
-        {tab !== 'feed' ? <p className="ps-label mx-auto max-w-3xl px-4 pb-6 pt-2 text-center normal-case text-ink-faint">{attribution}</p> : null}
+        {tab !== 'feed' ? <p className="ps-label mx-auto max-w-6xl px-4 pb-6 pt-2 text-center normal-case text-ink-faint">{attribution}</p> : null}
       </div>
     </TabContext.Provider>
   );

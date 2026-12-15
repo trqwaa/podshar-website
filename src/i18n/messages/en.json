@@ -1976,7 +1976,12 @@
       "loading": "picking",
       "failed": "didn't save — tap again",
       "keys": "↑↓ scroll · l into it · d not for me · w later · r rate",
-      "card": "Card {n} of {total}"
+      "card": "Card {n} of {total}",
+      "trailer": "Trailer: {name}",
+      "soundOn": "sound on",
+      "soundOff": "mute",
+      "soundOnLabel": "Turn the trailer sound on",
+      "soundOffLabel": "Mute the trailer"
     },
     "reasons": {
       "friend": "{name} gives it {rating}",
@@ -2045,7 +2050,9 @@
       "theirs": "rated {n}",
       "podshar": "podshar {avg}",
       "unwant": "remove",
-      "unwantLabel": "Remove from watch later"
+      "unwantLabel": "Remove from watch later",
+      "wantEmpty": "nothing yet. hit «watch later» in the feed or tell the pug «add …» — it all lands here",
+      "wantEmptyOther": "nothing here yet"
     },
     "import": {
       "lead": "drop an export in — ratings land in your profile and the feed. importing again updates instead of doubling up",

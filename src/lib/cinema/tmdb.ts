@@ -45,6 +45,9 @@ export type TmdbTitle = {
   seasons: number | null;
   collection: number | null;
   posterPath: string | null;
+  backdropPath: string | null;
+  /** Ключ трейлера на YouTube. */
+  trailer: string | null;
   rating: number | null;
   votes: number | null;
   popularity: number | null;
@@ -131,7 +134,9 @@ export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {
   const tv = ref.kind === 'tv';
   const json = await get(`/${ref.kind}/${ref.id}`, {
     language: 'en-US',
-    append_to_response: `${tv ? 'aggregate_credits' : 'credits'},keywords,recommendations,translations,external_ids`
+    append_to_response: `${tv ? 'aggregate_credits' : 'credits'},keywords,recommendations,translations,external_ids,videos`,
+    // Трейлеры: на английском и без языка (часто тизер без слов), ru/uk/de — на случай, если английского нет.
+    include_video_language: 'en,null,ru,uk,de'
   });
   if (!json) return null;
 
@@ -199,6 +204,7 @@ export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {
 
   const runtime = tv ? num(arr(json.episode_run_time)[0] as unknown) ?? num((json.last_episode_to_air as Json | null)?.runtime) : num(json.runtime);
   const imdbId = str(((json.external_ids ?? {}) as Json).imdb_id) ?? str(json.imdb_id);
+  const trailer = trailerOf(arr(((json.videos ?? {}) as Json).results));
 
   return {
     ref,
@@ -220,11 +226,25 @@ export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {
     seasons: tv ? num(json.number_of_seasons) : null,
     collection: num(((json.belongs_to_collection ?? null) as Json | null)?.id ?? null),
     posterPath: str(json.poster_path),
+    backdropPath: str(json.backdrop_path),
+    trailer,
     rating: num(json.vote_average),
     votes: num(json.vote_count),
     popularity: num(json.popularity),
     recs
   };
+}
+
+/**
+ * Трейлер для ленты: только YouTube, только ключ из 11 знаков. Сначала
+ * официальный трейлер на английском, потом любой трейлер, потом тизер.
+ */
+export function trailerOf(videos: Json[]): string | null {
+  const ok = videos.filter((v) => v.site === 'YouTube' && typeof v.key === 'string' && /^[A-Za-z0-9_-]{11}$/.test(v.key));
+  const score = (v: Json) =>
+    (v.type === 'Trailer' ? 4 : v.type === 'Teaser' ? 2 : 0) + (v.official === true ? 2 : 0) + (v.iso_639_1 === 'en' ? 1 : 0);
+  const best = ok.filter((v) => v.type === 'Trailer' || v.type === 'Teaser').sort((a, b) => score(b) - score(a))[0];
+  return best ? (best.key as string) : null;
 }
 
 /** По `limit` за раз: TMDB держит около сорока в секунду, функция — десяток секунд. */

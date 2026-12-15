@@ -1385,6 +1385,10 @@ model CinemaTitle {
   /// Франшиза у TMDB (`belongs_to_collection`), номером.
   collection    Int?
   posterPath    String?
+  /// Широкий кадр TMDB — фон, пока трейлер грузится или если его нет.
+  backdropPath  String?
+  /// Ключ официального трейлера на YouTube (11 знаков). Само видео — у YouTube.
+  trailer       String?
   imdbRating    Float?
   imdbVotes     Int?
   tmdbRating    Float?
