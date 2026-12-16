@@ -46,8 +46,8 @@ export type TmdbTitle = {
   collection: number | null;
   posterPath: string | null;
   backdropPath: string | null;
-  /** Ключ трейлера на YouTube. */
-  trailer: string | null;
+  /** Ключи трейлеров на YouTube, лучший первым. */
+  trailers: string[];
   rating: number | null;
   votes: number | null;
   popularity: number | null;
@@ -204,7 +204,7 @@ export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {
 
   const runtime = tv ? num(arr(json.episode_run_time)[0] as unknown) ?? num((json.last_episode_to_air as Json | null)?.runtime) : num(json.runtime);
   const imdbId = str(((json.external_ids ?? {}) as Json).imdb_id) ?? str(json.imdb_id);
-  const trailer = trailerOf(arr(((json.videos ?? {}) as Json).results));
+  const trailers = trailersOf(arr(((json.videos ?? {}) as Json).results));
 
   return {
     ref,
@@ -227,7 +227,7 @@ export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {
     collection: num(((json.belongs_to_collection ?? null) as Json | null)?.id ?? null),
     posterPath: str(json.poster_path),
     backdropPath: str(json.backdrop_path),
-    trailer,
+    trailers,
     rating: num(json.vote_average),
     votes: num(json.vote_count),
     popularity: num(json.popularity),
@@ -236,15 +236,18 @@ export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {
 }
 
 /**
- * Трейлер для ленты: только YouTube, только ключ из 11 знаков. Сначала
- * официальный трейлер на английском, потом любой трейлер, потом тизер.
+ * Трейлеры для ленты: только YouTube, только ключи из 11 знаков, до четырёх,
+ * лучший первым — официальный трейлер на английском, потом любой трейлер,
+ * потом тизер. Несколько, потому что ролик бывает запрещён к показу на чужих
+ * сайтах или в Швейцарии, и это видно только при попытке сыграть.
  */
-export function trailerOf(videos: Json[]): string | null {
-  const ok = videos.filter((v) => v.site === 'YouTube' && typeof v.key === 'string' && /^[A-Za-z0-9_-]{11}$/.test(v.key));
+export function trailersOf(videos: Json[]): string[] {
+  const ok = videos.filter(
+    (v) => v.site === 'YouTube' && typeof v.key === 'string' && /^[A-Za-z0-9_-]{11}$/.test(v.key) && (v.type === 'Trailer' || v.type === 'Teaser')
+  );
   const score = (v: Json) =>
-    (v.type === 'Trailer' ? 4 : v.type === 'Teaser' ? 2 : 0) + (v.official === true ? 2 : 0) + (v.iso_639_1 === 'en' ? 1 : 0);
-  const best = ok.filter((v) => v.type === 'Trailer' || v.type === 'Teaser').sort((a, b) => score(b) - score(a))[0];
-  return best ? (best.key as string) : null;
+    (v.type === 'Trailer' ? 4 : 2) + (v.official === true ? 2 : 0) + (v.iso_639_1 === 'en' ? 1 : 0);
+  return [...new Set(ok.sort((a, b) => score(b) - score(a)).map((v) => v.key as string))].slice(0, 4);
 }
 
 /** По `limit` за раз: TMDB держит около сорока в секунду, функция — десяток секунд. */

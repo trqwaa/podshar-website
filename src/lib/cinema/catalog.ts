@@ -240,7 +240,7 @@ export async function saveImportRows(userId: string, source: ImportSource, rows:
   return { saved: unique.length };
 }
 
-const EMPTY = { genres: [], keywords: [], directors: [], writers: [], cast: [], countries: [], recs: [] };
+const EMPTY = { genres: [], keywords: [], directors: [], writers: [], cast: [], countries: [], recs: [], trailers: [] };
 
 async function imdbTitles(rows: ImportRow[]): Promise<(string | null)[]> {
   const ids = [...new Set(rows.map((r) => r.imdbId).filter((id): id is string => Boolean(id)))];
@@ -372,7 +372,7 @@ function tmdbFields(d: TmdbTitle, before: { kind: string; genres: string[]; dire
     collection: d.collection,
     posterPath: d.posterPath,
     backdropPath: d.backdropPath,
-    trailer: d.trailer,
+    trailers: d.trailers,
     tmdbRating: d.rating,
     tmdbVotes: d.votes,
     popularity: d.popularity,
@@ -642,4 +642,14 @@ export async function findOrAddByTitle(query: string, year: number | null, serie
   if (existing) return existing.id;
   const d = await details(ref);
   return d ? addTmdbTitle(d, 'pug') : null;
+}
+
+/**
+ * Ролик не играет — правообладатель запретил показ на чужих сайтах или в
+ * стране. Вычёркиваем ключ, чтобы плеер не пробовал его ни у кого из троих.
+ */
+export async function dropTrailer(titleId: string, key: string) {
+  const row = await prisma.cinemaTitle.findUnique({ where: { id: titleId }, select: { trailers: true } });
+  if (!row || !row.trailers.includes(key)) return;
+  await prisma.cinemaTitle.update({ where: { id: titleId }, data: { trailers: row.trailers.filter((k) => k !== key) } });
 }

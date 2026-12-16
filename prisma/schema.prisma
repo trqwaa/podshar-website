@@ -1388,8 +1388,10 @@ model CinemaTitle {
   posterPath    String?
   /// Широкий кадр TMDB — фон, пока трейлер грузится или если его нет.
   backdropPath  String?
-  /// Ключ официального трейлера на YouTube (11 знаков). Само видео — у YouTube.
-  trailer       String?
+  /// Ключи трейлеров на YouTube (11 знаков), лучший первым. Несколько — потому
+  /// что правообладатель может запретить ролик на чужих сайтах или в стране:
+  /// тогда плеер пробует следующий, а битый вычёркивается (`dropTrailer`).
+  trailers      String[] @default([])
   imdbRating    Float?
   imdbVotes     Int?
   tmdbRating    Float?

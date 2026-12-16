@@ -80,8 +80,8 @@ export const FeedCard = forwardRef<
           {card.name}
         </p>
       )}
-      {active && card.trailer ? <Trailer key={card.trailer} videoKey={card.trailer} muted={muted} title={t('feed.trailer', { name: card.name })} /> : null}
-      {card.trailer ? (
+      {active && card.trailers.length ? <Trailer key={card.id} titleId={card.id} keys={card.trailers} muted={muted} title={t('feed.trailer', { name: card.name })} /> : null}
+      {card.trailers.length ? (
         <button
           type="button"
           data-no-swipe=""

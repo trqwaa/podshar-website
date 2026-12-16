@@ -37,8 +37,8 @@ export type Card = {
   seasons: number | null;
   poster: string | null;
   backdrop: string | null;
-  /** Ключ трейлера на YouTube. */
-  trailer: string | null;
+  /** Ключи трейлеров на YouTube, лучший первым. */
+  trailers: string[];
   imdb: { rating: number; votes: number } | null;
   tmdb: number | null;
   /** Рейт подшара: среднее по тем из троих, кто оценил. */

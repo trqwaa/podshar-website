@@ -11,6 +11,7 @@ import {
   ENRICH_BATCH,
   EXPAND_BATCH,
   clearMarkFor,
+  dropTrailer,
   rateSeasonFor,
   enrichFor,
   expandFor,
@@ -217,4 +218,16 @@ export async function importExpand(): Promise<{ error?: string; added?: number; 
   const result = await expandFor(userId, EXPAND_BATCH);
   if (result.left === 0) refresh();
   return result;
+}
+
+const Broken = z.object({ id: Id, key: z.string().regex(/^[A-Za-z0-9_-]{11}$/) });
+
+/** Плеер сказал, что ролик не играет: ключ вычёркивается для всех троих. */
+export async function trailerBroken(input: unknown): Promise<{ error?: string; ok?: boolean }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = Broken.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  await dropTrailer(parsed.data.id, parsed.data.key);
+  return { ok: true };
 }
