@@ -24,11 +24,23 @@ import { trailerBroken } from '@/lib/cinema/actions';
  * Обрезка — контейнерными единицами: 16:9 растягивается до «накрыть карточку»
  * любой формы и чуть больше, чтобы спрятать подпись YouTube сверху.
  *
+ * **Кнопок плеера не видно** (NellleT, 17 декабря 2026: «убери некст, паузу и
+ * предыдущий»). `controls=0` их не снимает: YouTube сам рисует накладку
+ * ⏮ ⏸ ⏭ на пару секунд после старта и на всё время паузы, и спрятать её
+ * параметром нельзя. Поэтому плеер проявляется только через `SETTLE_MS` после
+ * того, как видео пошло, — накладка к тому времени ушла, — а пауза — нажатием
+ * на карточку (`paused`): плеер **снимается**, запомнив секунду, на экране —
+ * кадр и наш знак паузы. Сняли паузу — новый плеер с той же секунды
+ * (`start`): у свежего старта накладки нет, а у `playVideo` после паузы она
+ * висела секундами.
+ *
  * `referrerPolicy` у плеера свой: страница отдаёт `same-origin`, а YouTube без
  * адреса сайта отказывается играть (ошибка 153). Уходит только домен.
  */
 
 const ORIGIN = 'https://www.youtube-nocookie.com';
+/** Сколько YouTube держит свою накладку с кнопками после старта: дольше — и её не видно. */
+const SETTLE_MS = 2600;
 const quiet = () => () => undefined;
 /** Можно ли играть видео: не на сервере, не «без анимации», не экономия трафика. */
 const playable = () =>
@@ -36,17 +48,42 @@ const playable = () =>
   (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData !== true;
 
 /** Ставится только у карточки на экране: уехала — плеер снят целиком. */
-export function Trailer({ titleId, keys, muted, title }: { titleId: string; keys: string[]; muted: boolean; title: string }) {
+export function Trailer({ titleId, keys, muted, paused, title }: { titleId: string; keys: string[]; muted: boolean; paused: boolean; title: string }) {
   const frame = useRef<HTMLIFrameElement | null>(null);
   const allowed = useSyncExternalStore(quiet, playable, () => false);
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
+  /** Видео идёт уже дольше `SETTLE_MS` — накладка YouTube ушла, можно показывать. */
+  const [settled, setSettled] = useState(false);
   const key = keys[at];
+  /** Секунда, на которой стоит видео: с неё новый плеер после паузы. */
+  const second = useRef(0);
+  const [resumeAt, setResumeAt] = useState(0);
+  const command = (func: string) => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), ORIGIN);
+
+  // Пошло — проявиться не сразу, а когда накладка YouTube ушла.
+  useEffect(() => {
+    if (!playing || paused) return;
+    const timer = window.setTimeout(() => setSettled(true), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [playing, paused, resumeAt]);
+
+  // Пауза — плеер снимается; сняли паузу — новый с той же секунды. Состояние —
+  // следующей задачей, не внутри эффекта: так React не перерисовывает дважды.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      if (paused) {
+        setPlaying(false);
+        setSettled(false);
+      } else if (second.current > 0) setResumeAt(Math.floor(second.current));
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [paused]);
 
   // Звук — командой плееру, без перезагрузки видео.
   useEffect(() => {
     if (!playing) return;
-    frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: muted ? 'mute' : 'unMute', args: [] }), ORIGIN);
+    command(muted ? 'mute' : 'unMute');
   }, [muted, playing]);
 
   // События плеера: пошло — показать; ошибка — следующий ключ.
@@ -66,7 +103,9 @@ export function Trailer({ titleId, keys, muted, title }: { titleId: string; keys
         return;
       }
       if (!data) return;
-      const state = data.event === 'onStateChange' ? data.info : data.event === 'infoDelivery' ? (data.info as { playerState?: number } | null)?.playerState : undefined;
+      const info = data.event === 'infoDelivery' ? (data.info as { playerState?: number; currentTime?: number } | null) : null;
+      if (typeof info?.currentTime === 'number') second.current = info.currentTime;
+      const state = data.event === 'onStateChange' ? data.info : info?.playerState;
       if (state === 1) setPlaying(true);
       if (data.event === 'onError') failed();
     };
@@ -79,13 +118,14 @@ export function Trailer({ titleId, keys, muted, title }: { titleId: string; keys
     };
   }, [key, titleId, playing]);
 
-  if (!allowed || !key) return null;
+  if (!allowed || !key || paused) return null;
   const params = new URLSearchParams({
     autoplay: '1',
     mute: '1',
     controls: '0',
     loop: '1',
     playlist: key,
+    start: String(resumeAt),
     playsinline: '1',
     rel: '0',
     iv_load_policy: '3',
@@ -97,7 +137,7 @@ export function Trailer({ titleId, keys, muted, title }: { titleId: string; keys
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden [container-type:size]">
       <iframe
-        key={key}
+        key={`${key}:${resumeAt}`}
         ref={frame}
         title={title}
         src={`${ORIGIN}/embed/${key}?${params}`}
@@ -106,7 +146,7 @@ export function Trailer({ titleId, keys, muted, title }: { titleId: string; keys
         tabIndex={-1}
         // Подписаться на события плеера: без «listening» он молчит.
         onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: key, channel: 'widget' }), ORIGIN)}
-        className={`absolute left-1/2 top-1/2 border-0 transition-opacity duration-700 ${playing ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute left-1/2 top-1/2 border-0 transition-opacity duration-700 ${playing && settled && !paused ? 'opacity-100' : 'opacity-0'}`}
         style={{
           width: 'max(100cqw, 177.78cqh)',
           height: 'max(100cqh, 56.25cqw)',

@@ -167,11 +167,12 @@ export async function searchMany(query: string, lang: keyof typeof TMDB_LANG, li
  * Сначала по IMDb-номеру (у blue он есть), потом по названию — оригинальному,
  * если кинотеатр его дал. Один-два запроса; найденное афиша запоминает.
  */
-export async function lookupFilm({ imdb, title }: { imdb: string | null; title: string }): Promise<{ ref: TmdbRef; poster: string | null; rating: number | null } | null> {
+export async function lookupFilm({ imdb, title }: { imdb: string | null; title: string }): Promise<{ ref: TmdbRef; poster: string | null; rating: number | null; genres: Genre[] } | null> {
   if (!tmdbConfigured()) return null;
   const pick = (r: Json | undefined, kind: 'movie' | 'tv') => {
     const id = num(r?.id);
-    return id ? { ref: { kind, id }, poster: str(r?.poster_path), rating: num(r?.vote_count) && (num(r?.vote_count) as number) >= 20 ? num(r?.vote_average) : null } : null;
+    const genres = genresFromTmdb(((r?.genre_ids as unknown[]) ?? []).filter((g): g is number => typeof g === 'number'));
+    return id ? { ref: { kind, id }, poster: str(r?.poster_path), rating: num(r?.vote_count) && (num(r?.vote_count) as number) >= 20 ? num(r?.vote_average) : null, genres } : null;
   };
   if (imdb) {
     const json = await get(`/find/${imdb}`, { external_source: 'imdb_id' });

@@ -30,10 +30,13 @@ export const FeedCard = forwardRef<
     /** Карточка на экране: только у неё играет трейлер. */
     active: boolean;
     muted: boolean;
+    /** Трейлер на паузе — нажатием на карточку. */
+    paused: boolean;
     onMute: () => void;
+    onPause: () => void;
     onAct: (verb: FeedVerb) => void;
   }
->(function FeedCard({ card, index, total, done, myRating, busy, active, muted, onMute, onAct }, ref) {
+>(function FeedCard({ card, index, total, done, myRating, busy, active, muted, paused, onMute, onPause, onAct }, ref) {
   const t = useTranslations('cinema');
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -52,6 +55,11 @@ export const FeedCard = forwardRef<
       ref={ref}
       data-card={card.id}
       aria-label={t('feed.card', { n: index + 1, total })}
+      // Нажатие на карточку (мимо кнопок и ссылок) — пауза трейлера, как в тиктоке.
+      onClick={(e) => {
+        if (!card.trailers.length || (e.target as HTMLElement).closest('button, a, input, [data-no-pause]')) return;
+        onPause();
+      }}
       className="relative mx-auto w-full max-w-[40rem] snap-start snap-always overflow-hidden bg-ink text-surface sm:my-3 sm:rounded-block lg:max-w-6xl"
       style={{
         height: 'calc(100dvh - var(--cinema-top, 69px) - var(--cinema-tabs, 52px))',
@@ -80,7 +88,14 @@ export const FeedCard = forwardRef<
           {card.name}
         </p>
       )}
-      {active && card.trailers.length ? <Trailer key={card.id} titleId={card.id} keys={card.trailers} muted={muted} title={t('feed.trailer', { name: card.name })} /> : null}
+      {active && card.trailers.length ? <Trailer key={card.id} titleId={card.id} keys={card.trailers} muted={muted} paused={paused} title={t('feed.trailer', { name: card.name })} /> : null}
+      {/* Свой знак паузы вместо кнопок YouTube: две полосы по центру. */}
+      {active && paused && card.trailers.length ? (
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[38%] z-[5] flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-2 rounded-full bg-ink/55">
+          <span className="h-6 w-1.5 rounded-full bg-surface" />
+          <span className="h-6 w-1.5 rounded-full bg-surface" />
+        </span>
+      ) : null}
       {card.trailers.length ? (
         <button
           type="button"

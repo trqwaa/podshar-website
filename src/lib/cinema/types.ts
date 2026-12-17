@@ -137,7 +137,10 @@ export type AfishaReason =
   | { kind: 'podshar'; avg: number }
   | { kind: 'rating'; rating: number }
   | { kind: 'new' }
-  | { kind: 'soon'; day: string };
+  | { kind: 'soon'; day: string }
+  /** По вкусу: жанры фильма у человека (или у троих) выше их средней. */
+  | { kind: 'taste' }
+  | { kind: 'tasteUs' };
 
 export type AfishaLine = {
   key: string;
@@ -150,8 +153,15 @@ export type AfishaLine = {
   tmdb: string | null;
   mine: { want: boolean; rating: number | null };
   reasons: AfishaReason[];
-  /** Чем выше, тем раньше в списке: хотят свои, высокий рейтинг, премьера. */
-  score: number;
+  genres: string[];
+  /**
+   * «Рекомендуемое»: `forMe` — твой вкус по жанрам и твоё «хочу» (своё
+   * уже оценённое — ниже: в кино на то, что видел, не идут); `forUs` — вкус
+   * троих, кто хочет глянуть, рейт подшара. Плюс у обоих — рейтинг TMDB и
+   * свежая премьера. Больше нуля — «рекомендуемое».
+   */
+  forMe: number;
+  forUs: number;
   shows: AfishaShow[];
 };
 

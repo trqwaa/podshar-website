@@ -1977,7 +1977,7 @@
       "starring": "mit {names}",
       "loading": "suche aus",
       "failed": "nicht gespeichert — nochmal tippen",
-      "keys": "↑↓ blättern · l gefällt · d nichts für mich · w merken · r bewerten",
+      "keys": "↑↓ blättern · leertaste pause · l gefällt · d nichts für mich · w merken · r bewerten",
       "card": "Karte {n} von {total}",
       "trailer": "Trailer: {name}",
       "soundOn": "mit ton",
@@ -2191,7 +2191,6 @@
       "retry": "nochmal",
       "empty": "die kinos haben noch nichts geliefert. schau gleich nochmal rein",
       "nothing": "an dem tag läuft hier nichts — nimm einen anderen tag oder ein anderes kino",
-      "daysLabel": "Tag",
       "today": "heute",
       "tomorrow": "morgen",
       "allCinemas": "alle",
@@ -2215,7 +2214,9 @@
         "podshar": "podshar {avg}",
         "rating": "tmdb {rating}",
         "new": "neu",
-        "soon": "ab {day}"
+        "soon": "ab {day}",
+        "taste": "dein geschmack",
+        "tasteUs": "unser geschmack"
       },
       "errors": {
         "gone": "diese vorstellung steht nicht mehr im programm",
@@ -2224,7 +2225,32 @@
         "invalid": "irgendwas stimmt nicht"
       },
       "placeLabel": "blue Cinema Standort",
-      "allPlaces": "alle säle"
+      "allPlaces": "alle säle",
+      "search": "film im programm suchen",
+      "searchLabel": "Film im Programm suchen",
+      "filters": "filter",
+      "filtersOn": "filter · {n}",
+      "reset": "filter zurücksetzen",
+      "mode": "Auswahl",
+      "modes": {
+        "all": "alles",
+        "us": "für uns drei",
+        "me": "für dich"
+      },
+      "when": "wann",
+      "anyDay": "jeder tag",
+      "weekend": "wochenende",
+      "time": "zeit",
+      "times": {
+        "any": "egal",
+        "day": "tagsüber",
+        "evening": "abends",
+        "late": "spät"
+      },
+      "where": "wo",
+      "how": "wie",
+      "more": "{n, plural, one {# weiterer tag} other {# weitere tage}}",
+      "less": "weniger"
     },
     "titleInfo": {
       "close": "Filmfenster schliessen",

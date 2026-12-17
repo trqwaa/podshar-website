@@ -398,6 +398,7 @@ export async function afishaFor(userId: string, locale: Locale): Promise<AfishaV
       g.shows.push(...film.shows.map((s) => ({ ...s, cinema: snap.id, cinemaName: name, chain: CINEMAS[snap.id]?.kind ?? 'blue', film: film.key })));
       // Постер и рейтинг — у кого нашлись.
       if (!g.film.poster && film.poster) g.film = { ...g.film, poster: film.poster, rating: film.rating };
+      if (!g.film.genres?.length && film.genres?.length) g.film = { ...g.film, genres: film.genres };
       groups.set(k, g);
     }
   }
@@ -414,6 +415,7 @@ export async function afishaFor(userId: string, locale: Locale): Promise<AfishaV
       : [],
     cinemaMembers()
   ]);
+  const taste = await genreTaste(members.map((m) => m.id));
   const byRef = new Map<string, (typeof rows)[number]>(rows.flatMap((r) => (r.tmdbKind && r.tmdbId ? [[`${r.tmdbKind === 'movie' ? 'm' : 't'}${r.tmdbId}`, r] as const] : [])));
   const byImdb = new Map(rows.flatMap((r) => (r.imdbId ? [[r.imdbId, r] as const] : [])));
   const marks = rows.length
@@ -440,9 +442,21 @@ export async function afishaFor(userId: string, locale: Locale): Promise<AfishaV
     if (wanters.length) reasons.push({ kind: 'want', names: wanters });
     if (avg !== null) reasons.push({ kind: 'podshar', avg });
     if (film.rating !== null && film.rating >= 7) reasons.push({ kind: 'rating', rating: film.rating });
+    const genres = film.genres ?? [];
+    const tasteOf = (id: string) => {
+      const map = taste.get(id);
+      const hits = map ? genres.map((g) => map.get(g)).filter((v): v is number => v !== undefined) : [];
+      return hits.length ? hits.reduce((a, b) => a + b, 0) / hits.length : 0;
+    };
+    const tasteMe = tasteOf(userId);
+    const tasteUs = members.reduce((sum, m) => sum + tasteOf(m.id), 0) / Math.max(1, members.length);
+    if (tasteMe > 0.35 && !mine?.want) reasons.push({ kind: 'taste' });
+    else if (tasteUs > 0.35 && !wanters.length) reasons.push({ kind: 'tasteUs' });
     if (soon) reasons.push({ kind: 'soon', day: first });
     else if (fresh) reasons.push({ kind: 'new' });
-    const score = (mine?.want ? 6 : 0) + wanters.length * 4 + (avg !== null ? (avg - 6) : 0) + (film.rating !== null ? film.rating - 6 : 0) + (fresh ? 1.5 : 0);
+    const common = (film.rating !== null ? (film.rating - 6.5) * 0.5 : 0) + (fresh ? 0.5 : 0);
+    const forMe = (mine?.want ? 6 : 0) + tasteMe * 2 + (mine?.rating != null ? -3 : 0) + common;
+    const forUs = (mine?.want ? 4 : 0) + wanters.length * 4 + tasteUs * 2 + (avg !== null ? (avg - 6) * 0.5 : 0) + common;
     return {
       key,
       title: row ? localName(row, locale) : film.title,
@@ -453,11 +467,13 @@ export async function afishaFor(userId: string, locale: Locale): Promise<AfishaV
       tmdb: film.tmdb,
       mine: { want: Boolean(mine?.want), rating: mine?.rating ?? null },
       reasons,
-      score,
+      genres,
+      forMe,
+      forUs,
       shows: sorted
     };
   });
-  films.sort((a, b) => b.score - a.score || a.shows[0].at.localeCompare(b.shows[0].at));
+  films.sort((a, b) => b.forUs - a.forUs || a.shows[0].at.localeCompare(b.shows[0].at));
   const fetched = cinemas.map((c) => c.fetchedAt).sort()[0] ?? null;
   return {
     films,
@@ -548,4 +564,28 @@ export async function titleInfoFor(userId: string, ask: { id?: string; tmdb?: st
     wants: [],
     mine: { rating: null, watched: false, want: false }
   };
+}
+
+/**
+ * Вкус по жанрам у каждого: насколько жанр выше своей средней оценки и
+ * насколько часто его смотрят. От −1 до +1 примерно; жанр из одного-двух
+ * тайтлов не в счёт. Для «рекомендуемого» в афише: у фильмов из кинотеатра
+ * признаков рекомендателя нет — только жанры TMDB.
+ */
+async function genreTaste(userIds: string[]): Promise<Map<string, Map<string, number>>> {
+  const [catalog, marks] = await Promise.all([catalogNow(), marksNow()]);
+  const out = new Map<string, Map<string, number>>();
+  for (const id of userIds) {
+    const stats = tasteStats(catalog, id, marks);
+    const mean = stats.mean ?? 7;
+    const seen = Math.max(1, stats.watched);
+    const map = new Map<string, number>();
+    for (const g of stats.genres) {
+      if (g.count < 3) continue;
+      const quality = g.avg !== null ? (g.avg - mean) / 2 : 0;
+      map.set(g.key, Math.max(-1, Math.min(1, quality + Math.min(1, (g.count / seen) * 2.5) * 0.5)));
+    }
+    out.set(id, map);
+  }
+  return out;
 }

@@ -1977,7 +1977,7 @@
       "starring": "starring {names}",
       "loading": "picking",
       "failed": "didn't save — tap again",
-      "keys": "↑↓ scroll · l into it · d not for me · w later · r rate",
+      "keys": "↑↓ scroll · space pause · l into it · d not for me · w watch later · r rate",
       "card": "Card {n} of {total}",
       "trailer": "Trailer: {name}",
       "soundOn": "sound on",
@@ -2191,7 +2191,6 @@
       "retry": "try again",
       "empty": "the cinemas haven’t given us anything yet. check back in a bit",
       "nothing": "nothing on here that day — pick another day or cinema",
-      "daysLabel": "Day",
       "today": "today",
       "tomorrow": "tomorrow",
       "allCinemas": "all",
@@ -2215,7 +2214,9 @@
         "podshar": "podshar {avg}",
         "rating": "tmdb {rating}",
         "new": "new",
-        "soon": "from {day}"
+        "soon": "from {day}",
+        "taste": "your kind of film",
+        "tasteUs": "our kind of film"
       },
       "errors": {
         "gone": "that showing is no longer listed",
@@ -2224,7 +2225,32 @@
         "invalid": "something is off"
       },
       "placeLabel": "blue Cinema venue",
-      "allPlaces": "all venues"
+      "allPlaces": "all venues",
+      "search": "find a film in the showtimes",
+      "searchLabel": "Find a film in the showtimes",
+      "filters": "filters",
+      "filtersOn": "filters · {n}",
+      "reset": "reset filters",
+      "mode": "Picks",
+      "modes": {
+        "all": "everything",
+        "us": "for the three of us",
+        "me": "for you"
+      },
+      "when": "when",
+      "anyDay": "any day",
+      "weekend": "weekend",
+      "time": "time",
+      "times": {
+        "any": "any",
+        "day": "daytime",
+        "evening": "evening",
+        "late": "late"
+      },
+      "where": "where",
+      "how": "how",
+      "more": "{n, plural, one {# more day} other {# more days}}",
+      "less": "show less"
     },
     "titleInfo": {
       "close": "Close the film window",

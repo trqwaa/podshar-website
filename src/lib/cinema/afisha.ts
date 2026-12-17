@@ -2,7 +2,8 @@ import 'server-only';
 
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
-import { lookupFilm, refKey } from './tmdb';
+import type { Genre } from './genres';
+import { lookupFilm, mapLimit, refKey } from './tmdb';
 
 /**
  * Афиша: что идёт в кино, куда трое реально ходят, — Arena у Sihlcity и
@@ -57,13 +58,21 @@ export type AfishaFilm = {
   tmdb: string | null;
   poster: string | null;
   rating: number | null;
+  /** Жанры TMDB — по ним «рекомендуемое» прикидывает вкус троих. */
+  genres?: Genre[];
   /** Премьера в Швейцарии, если кинотеатр её знает (`YYYY-MM-DD`). */
   premiere: string | null;
   url: string;
   shows: Showing[];
 };
 
-export type AfishaCinema = { id: CinemaId; fetchedAt: string; films: AfishaFilm[] };
+/**
+ * Версия формата снимка: поменялся состав полей (жанры — с 17 декабря 2026) —
+ * поднять, и старые снимки переснимутся при первом же открытии афиши.
+ */
+const FORMAT = 2;
+
+export type AfishaCinema = { id: CinemaId; fetchedAt: string; films: AfishaFilm[]; v?: number };
 
 type Source = { name: string; kind: 'arena' | 'blue'; ref: string; stop: { id: string; name: string }; site: string };
 
@@ -265,20 +274,18 @@ async function fetchBlue(src: Source): Promise<AfishaFilm[]> {
 
 // ─── Снимок ─────────────────────────────────────────────────────────────────
 
-/** TMDB — только для новых фильмов: найденное в прошлом снимке переносится. */
+/**
+ * TMDB — только для новых фильмов: найденное в прошлом снимке (с жанрами)
+ * переносится. Шесть запросов разом — потолок TMDB около сорока в секунду.
+ */
 async function withTmdb(films: AfishaFilm[], before: AfishaFilm[]): Promise<AfishaFilm[]> {
   const known = new Map(before.map((f) => [f.key, f]));
-  const out: AfishaFilm[] = [];
-  for (const film of films) {
+  return mapLimit(films, 6, async (film) => {
     const had = known.get(film.key);
-    if (had?.tmdb !== undefined && had.tmdb !== null) {
-      out.push({ ...film, tmdb: had.tmdb, poster: had.poster, rating: had.rating });
-      continue;
-    }
+    if (had?.tmdb && had.genres) return { ...film, tmdb: had.tmdb, poster: had.poster, rating: had.rating, genres: had.genres };
     const hit = await lookupFilm({ imdb: film.imdb, title: film.original ?? film.title }).catch(() => null);
-    out.push(hit ? { ...film, tmdb: refKey(hit.ref), poster: hit.poster, rating: hit.rating } : film);
-  }
-  return out;
+    return hit ? { ...film, tmdb: refKey(hit.ref), poster: hit.poster, rating: hit.rating, genres: hit.genres } : film;
+  });
 }
 
 async function readSnapshot(id: CinemaId): Promise<AfishaCinema | null> {
@@ -300,7 +307,7 @@ async function refresh(id: CinemaId): Promise<void> {
   const films = raw
     .map((f) => ({ ...f, shows: f.shows.filter((s) => Date.parse(s.at) > now - 3600_000).sort((a, b) => a.at.localeCompare(b.at)) }))
     .filter((f) => f.shows.length);
-  const snapshot: AfishaCinema = { id, fetchedAt: new Date().toISOString(), films: await withTmdb(films, before?.films ?? []) };
+  const snapshot: AfishaCinema = { id, fetchedAt: new Date().toISOString(), films: await withTmdb(films, before?.films ?? []), v: FORMAT };
   await prisma.countdown.upsert({
     where: { key: key(id) },
     create: { key: key(id), label: JSON.stringify(snapshot), targetAt: new Date() },
@@ -314,10 +321,12 @@ const running = new Set<CinemaId>();
 /** Переснять устаревшие — зовётся из `after()`, после ответа. */
 export async function refreshStale(force = false): Promise<void> {
   if (!authConfigured()) return;
-  const rows = await prisma.countdown.findMany({ where: { key: { in: CINEMA_IDS.map(key) } }, select: { key: true, targetAt: true } });
+  const rows = await prisma.countdown.findMany({ where: { key: { in: CINEMA_IDS.map(key) } }, select: { key: true, targetAt: true, label: true } });
   const at = new Map(rows.map((r) => [r.key, r.targetAt.getTime()]));
+  // Снимок старого формата — переснять, даже если свежий.
+  const old = new Set(rows.filter((r) => !r.label.includes(`"v":${FORMAT}`)).map((r) => r.key));
   await Promise.all(
-    CINEMA_IDS.filter((id) => force || Date.now() - (at.get(key(id)) ?? 0) > FRESH_MS)
+    CINEMA_IDS.filter((id) => force || old.has(key(id)) || Date.now() - (at.get(key(id)) ?? 0) > FRESH_MS)
       .filter((id) => !running.has(id))
       .map(async (id) => {
         running.add(id);
@@ -343,7 +352,7 @@ export async function afishaSnapshots(): Promise<{ cinemas: AfishaCinema[]; stal
       return [];
     }
   });
-  const stale = cinemas.length < CINEMA_IDS.length || rows.some((r) => Date.now() - r.targetAt.getTime() > FRESH_MS);
+  const stale = cinemas.length < CINEMA_IDS.length || cinemas.some((c) => c.v !== FORMAT) || rows.some((r) => Date.now() - r.targetAt.getTime() > FRESH_MS);
   return { cinemas, stale };
 }
 

@@ -36,6 +36,8 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
   const [failed, setFailed] = useState(false);
   // Звук включил раз — остаётся на следующих карточках, как в тиктоке.
   const [muted, setMuted] = useState(true);
+  // Пауза — у карточки на экране; уехала карточка — следующая снова играет.
+  const [paused, setPaused] = useState<string | null>(null);
   const [exhausted, setExhausted] = useState(initial.length === 0);
   const nodes = useRef(new Map<string, HTMLElement>());
   /** Что уже было на экране в этот заход — сервер такое не повторит. */
@@ -163,6 +165,11 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
       } else if (e.key === 'ArrowUp' || e.key === 'k') {
         e.preventDefault();
         scrollTo(Math.max(current - 1, 0));
+      } else if (e.key === ' ' || e.key === 'p') {
+        // Пробел или p — пауза трейлера, как нажатие на карточку.
+        e.preventDefault();
+        const id = cards[current]?.id;
+        if (id) setPaused((p) => (p === id ? null : id));
       } else if (verbs[e.key]) {
         e.preventDefault();
         void act(current, verbs[e.key]);
@@ -170,7 +177,7 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [tab, rating, current, cards.length, act, scrollTo]);
+  }, [tab, rating, current, cards, act, scrollTo]);
 
   if (cards.length === 0) {
     return (
@@ -203,6 +210,8 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
           busy={busy === card.id}
           active={index === current}
           muted={muted}
+          paused={paused === card.id}
+          onPause={() => setPaused((p) => (p === card.id ? null : card.id))}
           onMute={() => setMuted((m) => !m)}
           onAct={(verb) => void act(index, verb)}
         />
