@@ -257,6 +257,7 @@ async function tasteOfPerson(userId: string, locale: Locale, short: boolean): Pr
     !short && stats.cast.length ? `actors: ${slice(stats.cast, 8)}` : null,
     `decades: ${slice(stats.decades, 10)}`,
     stats.countries.length ? `countries: ${slice(stats.countries, 6)}` : null,
+    stats.themes.length ? `themes they rate high (TMDB keywords, count, avg): ${slice(stats.themes, short ? 6 : 12)}` : null,
     profile?.favoriteMovieId ? `favourite film: ${t(profile.favoriteMovieId)}` : null,
     profile?.favoriteSeriesId ? `favourite series: ${t(profile.favoriteSeriesId)}` : null,
     `best rated: ${best.map((m) => `${t(m.titleId)} ${m.rating}`).join('; ')}`,

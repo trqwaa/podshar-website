@@ -2056,7 +2056,8 @@
       "unwantLabel": "Von der Merkliste entfernen",
       "wantEmpty": "noch leer. tipp im feed auf «merken» oder sag dem mops «füg … hinzu» — alles landet hier",
       "wantEmptyOther": "hier ist noch nichts",
-      "bySeasons": "schnitt aus {n, plural, one {# staffel} other {# staffeln}}"
+      "bySeasons": "schnitt aus {n, plural, one {# staffel} other {# staffeln}}",
+      "themes": "themen"
     },
     "import": {
       "lead": "wirf einen export rein — bewertungen landen im profil und im feed. ein zweiter import aktualisiert statt zu verdoppeln",
@@ -2095,6 +2096,29 @@
         "generic": "nicht gespeichert. versuch es nochmal"
       }
     },
-    "lead": "unser eigenes imdb für drei: bewertungen, feed und wer was gesehen hat"
+    "lead": "unser eigenes imdb für drei: bewertungen, feed und wer was gesehen hat",
+    "critic": {
+      "title": "mops-kritiker",
+      "at": "gelesen am {date}",
+      "empty": "der mops hat deinen geschmack noch nicht gelesen. drück — er geht deine bewertungen durch und sagt, was dich packt",
+      "emptyOther": "{name} hat dem mops den geschmack noch nicht gezeigt",
+      "ask": "meinen geschmack lesen",
+      "again": "nochmal lesen",
+      "busy": "der mops raucht und denkt",
+      "picks": "was schauen",
+      "wildcard": "ausserhalb des katalogs — vom mops",
+      "want": "merken",
+      "wanted": "auf der merkliste",
+      "errors": {
+        "noModel": "kein modell — ohne schlüssel ist der mops stumm",
+        "cooldown": "der mops raucht noch die letzte. in ein paar minuten",
+        "limit": "für heute hat der mops genug gesagt",
+        "empty": "bewerte mindestens fünf titel — sonst hat der mops nichts zu lesen",
+        "failed": "der mops hat sich an der zigarre verschluckt. nochmal",
+        "notFound": "bei TMDB nicht gefunden",
+        "signedOut": "die sitzung ist abgelaufen — melde dich neu an",
+        "invalid": "etwas stimmt nicht"
+      }
+    }
   }
 }

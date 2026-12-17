@@ -6,6 +6,9 @@ import { posterUrl } from '@/lib/cinema/poster';
 import type { ProfileView, TitleLine } from '@/lib/cinema/types';
 import type { Slice } from '@/lib/cinema/taste';
 import { FavouritePicker, Unwant } from './ProfileControls';
+import { CriticAsk, CriticWant } from './CriticControls';
+import { criticLines, criticOf } from '@/lib/cinema/critic';
+import { modelConfigured } from '@/lib/assistant/model';
 import { TAB } from './styles';
 
 /**
@@ -80,6 +83,8 @@ export async function ProfilePane({
         <p className="rounded-block bg-sunk px-4 py-6 text-center text-ink-muted">{mine ? t('profile.empty') : t('profile.emptyOther', { name: view.member.name })}</p>
       ) : null}
 
+      <Critic memberId={view.member.id} name={view.member.name} mine={mine} locale={locale} />
+
       <section className="flex flex-col gap-2">
         <h2 className="ps-label">{t('profile.favourites')}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -143,6 +148,7 @@ export async function ProfilePane({
         <Bars title={t('profile.directors')} slices={stats.directors} label={(k) => k} count={(n) => t('profile.count', { n })} decimal={decimal} />
         <Bars title={t('profile.cast')} slices={stats.cast} label={(k) => k} count={(n) => t('profile.count', { n })} decimal={decimal} />
         <Bars title={t('profile.countries')} slices={stats.countries} label={named((c) => region.of(c))} count={(n) => t('profile.count', { n })} decimal={decimal} />
+        <Bars title={t('profile.themes')} slices={stats.themes} label={(k) => k} count={(n) => t('profile.count', { n })} decimal={decimal} />
         <Bars title={t('profile.languages')} slices={stats.languages} label={named((c) => language.of(c))} count={(n) => t('profile.count', { n })} decimal={decimal} />
       </div>
 
@@ -283,5 +289,86 @@ function Shelf({
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * Мопс-критик (17 декабря 2026): разбор вкуса и советы «по вайбу». Модель —
+ * только по кнопке хозяина профиля; остальные видят его последний разбор.
+ */
+async function Critic({ memberId, name, mine, locale }: { memberId: string; name: string; mine: boolean; locale: Locale }) {
+  const t = await getTranslations({ locale, namespace: 'cinema.critic' });
+  const verdict = await criticOf(memberId, locale);
+  const picks = verdict ? await criticLines(verdict, locale) : [];
+  const when = verdict ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' }).format(new Date(verdict.at)) : null;
+  return (
+    <section className="block-card flex flex-col gap-4 p-4 sm:p-6">
+      <div className="flex items-center gap-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/assets/podshar-cinema.webp" alt="" width={80} height={80} className="h-16 w-16 shrink-0 rounded-full border-2 border-rule object-cover sm:h-20 sm:w-20" />
+        <div className="min-w-0">
+          <h2 className="text-xl font-semibold leading-tight sm:text-2xl">{t('title')}</h2>
+          <p className="text-sm text-ink-muted">{verdict && when ? t('at', { date: when }) : mine ? t('empty') : t('emptyOther', { name })}</p>
+        </div>
+      </div>
+
+      {verdict ? (
+        <>
+          <p className="text-[0.9375rem] leading-snug">{verdict.vibe}</p>
+          {verdict.traits.length ? (
+            <ul className="flex flex-wrap gap-1.5">
+              {verdict.traits.map((trait) => (
+                <li key={trait} className="rounded-full bg-sunk px-3 py-1 text-sm font-semibold lowercase">
+                  {trait}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="flex flex-col gap-2">
+            <h3 className="ps-label">{t('picks')}</h3>
+            <ul className="grid gap-2 lg:grid-cols-2">
+              {picks.map((p) => (
+                <li key={p.id} className="flex gap-3 rounded-block bg-sunk p-2.5">
+                  <CriticThumb poster={p.poster} name={p.name} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="font-semibold leading-tight">
+                      {p.name}
+                      {p.year ? <span className="ml-1.5 font-normal text-ink-muted">{p.year}</span> : null}
+                    </p>
+                    <p className="text-sm leading-snug text-ink-muted">{p.hook}</p>
+                    {mine ? <div className="mt-auto pt-1"><CriticWant id={p.id} /></div> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {verdict.wildcard ? (
+            <div className="flex flex-col gap-1 rounded-block border-2 border-dashed border-rule p-3">
+              <p className="ps-label">{t('wildcard')}</p>
+              <p className="font-semibold">
+                {verdict.wildcard.title}
+                {verdict.wildcard.year ? <span className="ml-1.5 font-normal text-ink-muted">{verdict.wildcard.year}</span> : null}
+              </p>
+              <p className="text-sm leading-snug text-ink-muted">{verdict.wildcard.hook}</p>
+              {mine ? <div className="pt-1"><CriticWant title={verdict.wildcard.title} year={verdict.wildcard.year} /></div> : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {mine ? modelConfigured() ? <CriticAsk again={Boolean(verdict)} /> : <p className="text-sm text-ink-muted">{t('errors.noModel')}</p> : null}
+    </section>
+  );
+}
+
+function CriticThumb({ poster, name }: { poster: string | null; name: string }) {
+  const src = posterUrl(poster, 'w154');
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" loading="lazy" decoding="async" className="h-24 w-16 shrink-0 rounded-[6px] bg-surface object-cover" />
+  ) : (
+    <span aria-hidden="true" className="flex h-24 w-16 shrink-0 items-end rounded-[6px] bg-ink p-1.5 text-[0.5625rem] font-bold lowercase leading-tight text-surface">
+      {name}
+    </span>
   );
 }

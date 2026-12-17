@@ -2056,7 +2056,8 @@
       "unwantLabel": "Remove from watch later",
       "wantEmpty": "nothing yet. hit «watch later» in the feed or tell the pug «add …» — it all lands here",
       "wantEmptyOther": "nothing here yet",
-      "bySeasons": "average of {n, plural, one {# season} other {# seasons}}"
+      "bySeasons": "average of {n, plural, one {# season} other {# seasons}}",
+      "themes": "themes"
     },
     "import": {
       "lead": "drop an export in — ratings land in your profile and the feed. importing again updates instead of doubling up",
@@ -2095,6 +2096,29 @@
         "generic": "didn't save. try again"
       }
     },
-    "lead": "our own imdb for three: ratings, a feed and who watched what"
+    "lead": "our own imdb for three: ratings, a feed and who watched what",
+    "critic": {
+      "title": "pug critic",
+      "at": "read on {date}",
+      "empty": "the pug has not read your taste yet. hit it — he goes through your ratings and tells you what will hook you",
+      "emptyOther": "{name} has not shown the pug their taste yet",
+      "ask": "read my taste",
+      "again": "read it again",
+      "busy": "the pug is smoking and thinking",
+      "picks": "what to watch",
+      "wildcard": "off the catalogue — the pug’s own pick",
+      "want": "watch later",
+      "wanted": "on watch later",
+      "errors": {
+        "noModel": "no model — without a key the pug is mute",
+        "cooldown": "the pug is still smoking the last one. give it a couple of minutes",
+        "limit": "the pug has said his piece for today",
+        "empty": "rate at least five titles — the pug needs something to read",
+        "failed": "the pug choked on his cigar. try again",
+        "notFound": "not found on TMDB",
+        "signedOut": "your session ran out — sign in again",
+        "invalid": "something is off"
+      }
+    }
   }
 }

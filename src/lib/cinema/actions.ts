@@ -16,12 +16,14 @@ import {
   enrichFor,
   expandFor,
   expandTitle,
+  findOrAddByTitle,
   finishImport,
   markFor,
   saveImportRows,
   startImport
 } from './catalog';
 import { KINDS, GENRES } from './genres';
+import { askCriticFor } from './critic';
 import { IMPORT_BATCH } from './parse';
 import { FEED_SIZE, feedFor } from './views';
 import type { Card } from './types';
@@ -229,5 +231,36 @@ export async function trailerBroken(input: unknown): Promise<{ error?: string; o
   const parsed = Broken.safeParse(input);
   if (!parsed.success) return { error: 'invalid' };
   await dropTrailer(parsed.data.id, parsed.data.key);
+  return { ok: true };
+}
+
+// ─── Мопс-критик ────────────────────────────────────────────────────────────
+
+const CriticIn = z.object({ locale: LocaleIn });
+
+/** Разбор вкуса мопсом-критиком — только по кнопке, потолок в `critic.ts`. */
+export async function askCinemaCritic(input: unknown): Promise<{ error?: string; ok?: boolean }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = CriticIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const result = await askCriticFor(userId, parsed.data.locale);
+  if (result.error) return { error: result.error };
+  refresh();
+  return { ok: true };
+}
+
+const WantTitle = z.object({ title: z.string().trim().min(1).max(150), year: z.number().int().min(1870).max(2100).nullable() });
+
+/** «Хочу глянуть» на то, что критик посоветовал вне каталога: найти в TMDB и завести. */
+export async function wantByTitle(input: unknown): Promise<{ error?: string; ok?: boolean }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = WantTitle.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const id = await findOrAddByTitle(parsed.data.title, parsed.data.year, false);
+  if (!id) return { error: 'notFound' };
+  await markFor(userId, id, { kind: 'want' }, 'manual');
+  refresh();
   return { ok: true };
 }

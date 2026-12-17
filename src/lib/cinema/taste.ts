@@ -27,6 +27,8 @@ export type TasteStats = {
   decades: Slice[];
   countries: Slice[];
   languages: Slice[];
+  /** Темы — ключевые слова TMDB, которые у человека повторяются; сверху — те, что ставит выше своей средней. */
+  themes: Slice[];
   agreement: { userId: string; corr: number; common: number }[];
 };
 
@@ -59,6 +61,7 @@ export function tasteStats(cat: Catalog, userId: string, marks: readonly Mark[])
   const countries: Acc = new Map();
   const languages: Acc = new Map();
   const types: Acc = new Map();
+  const themes: Acc = new Map();
   let rated = 0;
   let sum = 0;
 
@@ -80,6 +83,7 @@ export function tasteStats(cat: Catalog, userId: string, marks: readonly Mark[])
     for (const c of t.countries.slice(0, 1)) add(countries, c, r);
     if (t.language) add(languages, t.language, r);
     add(types, cat.types[i], r);
+    for (const k of t.keywords.slice(0, 15)) add(themes, k, r);
   }
 
   const others = [...new Set(marks.map((m) => m.userId))].filter((id) => id !== userId);
@@ -100,6 +104,13 @@ export function tasteStats(cat: Catalog, userId: string, marks: readonly Mark[])
     decades: slices(decades, 1, 12, 'key'),
     countries: slices(countries, 1, 8),
     languages: slices(languages, 1, 6),
+    // Тема из двух фильмов — уже повтор; общие слова вроде «based on novel» TMDB
+    // ставит всем, поэтому сортировка — по средней оценке, а не по числу.
+    themes: [...themes.entries()]
+      .filter(([, v]) => v.count >= 2 && v.rated > 0)
+      .map(([key, v]) => ({ key, count: v.count, avg: v.sum / v.rated }))
+      .sort((a, b) => (b.avg ?? 0) - (a.avg ?? 0) || b.count - a.count)
+      .slice(0, 12),
     agreement: others
       .map((other) => agreementOf(own, marks.filter((m) => m.userId === other), other))
       .map(({ userId: id, corr, common }) => ({ userId: id, corr, common }))
