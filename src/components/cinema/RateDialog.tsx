@@ -23,7 +23,10 @@ export type RatePreview = { name: string; year?: number | null; poster?: string 
  * (общая оценка — среднее по сезонам, `rateSeasonFor`).
  *
  * Над шкалой — живой мопс (`RatingPug`): следит за шагом под мышью или
- * пальцем. Выбрал — мопс замирает на этой гримасе на полсекунды, потом окно
+ * пальцем. **Оценка — только по подтверждению**: нажатие на шаг (или цифра
+ * на клавиатуре) её выбирает, мопс замирает на этой гримасе, а пишется она
+ * кнопкой «поставить N» или Enter. Так просил NellleT: промахнулся пальцем —
+ * ничего не записалось. Фильм или весь сериал — после записи окно
  * закрывается; оценки сезонов ставятся подряд, окно остаётся.
  *
  * Лента пишет сама (`onRate`, `onWatched`): у неё действие и новая очередь —
@@ -56,6 +59,9 @@ export function RateDialog({
   const [state, setState] = useState<RateState | null>(null);
   const [season, setSeason] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  /** Выбранная, но ещё не поставленная оценка: пишется только кнопкой «поставить». */
+  const [chosen, setChosen] = useState<number | null>(null);
+  /** Поставленная: мопс держит гримасу, пока окно закрывается. */
   const [picked, setPicked] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,16 +100,19 @@ export function RateDialog({
   const count = state ? (state.seasons === null ? 0 : state.seasons > 0 ? Math.min(state.seasons, 30) : 8) : 0;
   const now = season !== null ? (state?.seasonRatings[season] ?? null) : (state?.rating ?? null);
   const rated = Object.keys(state?.seasonRatings ?? {}).length;
-  const beat = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 700);
+  const beat = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 250 : 500);
+  // Выбрали то, что и так стоит, — подтверждать нечего.
+  const pending = chosen !== null && chosen !== now ? chosen : null;
 
-  const pick = useCallback(
+  const confirm = useCallback(
     async (n: number) => {
       if (busy || picked !== null) return;
       setError(null);
       setPicked(n);
+      setChosen(null);
       if (onRate) {
-        // Лента: мопс показывает гримасу, потом лента пишет и листает дальше.
-        timer.current = window.setTimeout(() => onRate(n, season), beat());
+        // Лента пишет сама и листает дальше.
+        onRate(n, season);
         return;
       }
       setBusy(true);
@@ -111,6 +120,7 @@ export function RateDialog({
       setBusy(false);
       if (!res.state) {
         setPicked(null);
+        setChosen(n);
         setError(res.error ?? 'generic');
         return;
       }
@@ -141,6 +151,7 @@ export function RateDialog({
     }
     setState(res.state);
     setSeason(null);
+    setChosen(null);
     setSaved(true);
     onChanged?.(res.state);
     router.refresh();
@@ -155,25 +166,34 @@ export function RateDialog({
         onClose();
         return;
       }
-      if (!state) return;
+      if (!state || busy || picked !== null) return;
       const n = e.key === '0' ? 10 : Number(e.key);
       if (Number.isInteger(n) && n >= 1 && n <= 10) {
+        // Цифра только выбирает; ставит Enter или кнопка.
         e.preventDefault();
-        void pick(n);
+        setChosen(n);
+        setSaved(false);
+        return;
+      }
+      // Enter на кнопке нажимает её саму — подтверждаем, только когда фокус не на кнопке.
+      if (e.key === 'Enter' && pending !== null && !(e.target as HTMLElement | null)?.closest('button')) {
+        e.preventDefault();
+        void confirm(pending);
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [onClose, pick, state]);
+  }, [onClose, confirm, state, busy, picked, pending]);
 
   const name = state?.name ?? preview?.name ?? '';
   const year = state?.year ?? preview?.year ?? null;
   const poster = posterUrl(state?.poster ?? preview?.poster, 'w154');
-  const face = hover ?? picked ?? (now !== null ? Math.round(now) : null);
+  const face = hover ?? picked ?? chosen ?? (now !== null ? Math.round(now) : null);
   const decimal = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
   let status: string;
   if (!state) status = error ? '' : t('loading');
+  else if (pending !== null) status = now !== null ? t('change', { from: decimal(now), to: pending }) : t('chosen', { n: pending });
   else if (season !== null) status = now !== null ? t('seasonNow', { n: season, rating: decimal(now) }) : t('seasonNone', { n: season });
   else if (state.rating !== null) status = [t('now', { rating: decimal(state.rating) }), rated ? tp('bySeasons', { n: rated }) : null].filter(Boolean).join(' · ');
   else if (state.watched) status = t('nowWatched');
@@ -210,7 +230,7 @@ export function RateDialog({
         </div>
 
         <div className="flex flex-col items-center">
-          <RatingPug rating={face} className="h-32 w-32 sm:h-36 sm:w-36" />
+          <RatingPug rating={face} className="h-36 w-36 sm:h-40 sm:w-40" />
           <p aria-live="polite" className="min-h-[1.5rem] text-center text-base font-semibold lowercase">
             {face !== null ? t(`says.s${face}`) : t('saysNone')}
           </p>
@@ -228,6 +248,7 @@ export function RateDialog({
                   aria-pressed={season === s}
                   onClick={() => {
                     setSeason(s);
+                    setChosen(null);
                     setSaved(false);
                   }}
                   className={`ps-press shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold lowercase ${season === s ? 'bg-ink text-surface' : 'bg-sunk text-ink hover:bg-rule-soft'}`}
@@ -241,7 +262,19 @@ export function RateDialog({
         ) : null}
         {count && season !== null ? <p className="-mt-1 text-sm text-ink-muted">{t('seasonHint')}</p> : null}
 
-        <RatingScale value={picked ?? now} preview={hover} disabled={!state} frozen={busy || picked !== null} onPreview={setHover} onPick={(n) => void pick(n)} />
+        <RatingScale
+          value={picked ?? chosen ?? now}
+          current={now}
+          preview={hover}
+          disabled={!state}
+          frozen={busy || picked !== null}
+          onPreview={setHover}
+          onPick={(n) => {
+            setChosen(n);
+            setSaved(false);
+            setError(null);
+          }}
+        />
 
         {error ? <p className="text-sm font-semibold text-loss">{t.has(`errors.${error}`) ? t(`errors.${error}`) : t('errors.generic')}</p> : null}
 
@@ -256,9 +289,15 @@ export function RateDialog({
               {state.rating !== null ? t('clear') : t('unwatch')}
             </button>
           ) : null}
-          <button type="button" onClick={onClose} className={`${BUTTON} ml-auto`}>
-            {saved ? t('done') : t('cancel')}
-          </button>
+          {pending !== null ? (
+            <button type="button" disabled={busy} onClick={() => void confirm(pending)} className={`${BUTTON} ml-auto`}>
+              {busy ? t('saving') : season !== null ? t('confirmSeason', { n: pending, season }) : t('confirm', { n: pending })}
+            </button>
+          ) : (
+            <button type="button" onClick={onClose} className={`${BUTTON} ml-auto`}>
+              {saved ? t('done') : t('cancel')}
+            </button>
+          )}
         </div>
       </div>
     </div>,

@@ -2043,7 +2043,12 @@
         "gone": "diesen titel gibt es im katalog nicht mehr",
         "signedOut": "sitzung abgelaufen — melde dich neu an",
         "invalid": "irgendwas stimmt nicht"
-      }
+      },
+      "confirm": "{n} vergeben",
+      "confirmSeason": "staffel {season} — {n}",
+      "saving": "speichere…",
+      "chosen": "wird {n} — drück «vergeben»",
+      "change": "war {from}, wird {to} — drück «vergeben»"
     },
     "profile": {
       "whose": "Wessen Profil",

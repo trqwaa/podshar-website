@@ -25,6 +25,7 @@ function StepMark({ n }: { n: number }) {
 
 export function RatingScale({
   value,
+  current = value,
   preview,
   disabled = false,
   frozen = false,
@@ -33,6 +34,8 @@ export function RatingScale({
 }: {
   /** Что стоит сейчас (у сериала может быть дробным — среднее по сезонам). */
   value: number | null;
+  /** Что уже записано — точка под шагом; выбранное, но не поставленное, её не двигает. */
+  current?: number | null;
   /** Шаг под мышью или пальцем. */
   preview: number | null;
   /** Пока окно ждёт ответа сервера — шкала бледная. */
@@ -87,17 +90,18 @@ export function RatingScale({
       >
         {STEPS.map((n) => {
           const filled = shown !== null && n <= shown;
-          const exact = value !== null && Math.round(value) === n;
+          const exact = current !== null && Math.round(current) === n;
+          const focusable = value !== null ? Math.round(value) === n : n === 1;
           return (
             <button
               key={n}
               type="button"
               role="radio"
-              aria-checked={exact}
+              aria-checked={value !== null && Math.round(value) === n}
               aria-label={t('label', { n })}
               data-step={n}
               disabled={disabled}
-              tabIndex={exact || (value === null && n === 1) ? 0 : -1}
+              tabIndex={focusable ? 0 : -1}
               onClick={(e) => {
                 // Указатель ставит оценку на отпускании (выше); здесь — только клавиатура.
                 if (e.detail === 0 && !locked) onPick(n);

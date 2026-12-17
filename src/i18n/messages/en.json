@@ -2043,7 +2043,12 @@
         "gone": "this title is no longer in the catalogue",
         "signedOut": "your session ran out — sign in again",
         "invalid": "something is off"
-      }
+      },
+      "confirm": "rate it {n}",
+      "confirmSeason": "season {season} — {n}",
+      "saving": "saving…",
+      "chosen": "it’ll be {n} — hit «rate it»",
+      "change": "was {from}, will be {to} — hit «rate it»"
     },
     "profile": {
       "whose": "Whose profile",
