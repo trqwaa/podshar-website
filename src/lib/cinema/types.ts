@@ -75,3 +75,40 @@ export type ProfileView = {
 };
 
 export type ImportHistory = { source: string; rows: number; saved: number; at: string; finished: boolean }[];
+
+/**
+ * Что знает окно оценки о тайтле: его открывают откуда угодно по одному id,
+ * а оно само спрашивает, что у человека уже стоит.
+ */
+export type RateState = {
+  id: string;
+  name: string;
+  year: number | null;
+  type: TitleType;
+  poster: string | null;
+  /** Не сериал — `null`; сериал, про который TMDB не сказал число сезонов, — `0`. */
+  seasons: number | null;
+  rating: number | null;
+  watched: boolean;
+  want: boolean;
+  /** Оценки сезонов: номер → оценка. Общая у сериала — их среднее. */
+  seasonRatings: Record<number, number>;
+};
+
+/**
+ * Строка поиска «найти и оценить». Из каталога — с `id`; из TMDB — с `tmdb`
+ * (`m123` / `t456`), тайтл заводится, только когда по нему нажали.
+ */
+export type FoundLine = {
+  id: string | null;
+  tmdb: string | null;
+  name: string;
+  original: string | null;
+  year: number | null;
+  series: boolean;
+  poster: string | null;
+  rating: number | null;
+  watched: boolean;
+  want: boolean;
+  podshar: number | null;
+};

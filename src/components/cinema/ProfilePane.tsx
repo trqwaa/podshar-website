@@ -9,6 +9,8 @@ import { FavouritePicker, Unwant } from './ProfileControls';
 import { CriticAsk, CriticWant } from './CriticControls';
 import { criticLines, criticOf } from '@/lib/cinema/critic';
 import { modelConfigured } from '@/lib/assistant/model';
+import { tmdbConfigured } from '@/lib/cinema/tmdb';
+import { FindAndRate, RateButton } from './RateControls';
 import { TAB } from './styles';
 
 /**
@@ -44,6 +46,9 @@ export async function ProfilePane({
     }
   };
   const empty = stats.watched === 0 && view.want.length === 0 && view.liked.length === 0;
+  const preview = (line: TitleLine) => ({ name: line.name, year: line.year, poster: line.poster });
+  // «Оценить» у каждого тайтла — то же окно, что в ленте. Только хозяину.
+  const rate = mine ? (line: TitleLine) => <RateButton id={line.id} preview={preview(line)} rated={line.rating !== null} /> : undefined;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 sm:px-6 lg:px-8">
@@ -78,6 +83,10 @@ export async function ProfilePane({
         </p>
         {!mine ? <p className="ps-label mt-1 normal-case">{t('profile.readOnly', { name: view.member.name })}</p> : null}
       </header>
+
+      {/* Найти и оценить — то, ради чего профиль открывают после кино: «посмотрел
+          зелёную милю, куда её поставить». Только хозяину. */}
+      {mine ? <FindAndRate tmdb={tmdbConfigured()} /> : null}
 
       {empty ? (
         <p className="rounded-block bg-sunk px-4 py-6 text-center text-ink-muted">{mine ? t('profile.empty') : t('profile.emptyOther', { name: view.member.name })}</p>
@@ -117,7 +126,16 @@ export async function ProfilePane({
           title=""
           lines={view.want}
           podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })}
-          action={mine ? (line) => <Unwant id={line.id} /> : undefined}
+          action={
+            mine
+              ? (line) => (
+                  <div className="flex shrink-0 flex-col items-stretch gap-1">
+                    <RateButton id={line.id} preview={preview(line)} />
+                    <Unwant id={line.id} />
+                  </div>
+                )
+              : undefined
+          }
         />
       </section>
 
@@ -168,9 +186,9 @@ export async function ProfilePane({
         </section>
       ) : null}
 
-      <Shelf title={t('profile.best')} lines={view.best} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
-      <Shelf title={t('profile.recent')} lines={view.recent} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
-      <Shelf title={t('profile.liked')} lines={view.liked} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} />
+      <Shelf title={t('profile.best')} lines={view.best} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} action={rate} />
+      <Shelf title={t('profile.recent')} lines={view.recent} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} action={rate} />
+      <Shelf title={t('profile.liked')} lines={view.liked} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} action={rate} />
     </div>
   );
 }
@@ -336,7 +354,12 @@ async function Critic({ memberId, name, mine, locale }: { memberId: string; name
                       {p.year ? <span className="ml-1.5 font-normal text-ink-muted">{p.year}</span> : null}
                     </p>
                     <p className="text-sm leading-snug text-ink-muted">{p.hook}</p>
-                    {mine ? <div className="mt-auto pt-1"><CriticWant id={p.id} /></div> : null}
+                    {mine ? (
+                      <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                        <CriticWant id={p.id} />
+                        <RateButton id={p.id} preview={{ name: p.name, year: p.year, poster: p.poster }} light />
+                      </div>
+                    ) : null}
                   </div>
                 </li>
               ))}
@@ -350,7 +373,12 @@ async function Critic({ memberId, name, mine, locale }: { memberId: string; name
                 {verdict.wildcard.year ? <span className="ml-1.5 font-normal text-ink-muted">{verdict.wildcard.year}</span> : null}
               </p>
               <p className="text-sm leading-snug text-ink-muted">{verdict.wildcard.hook}</p>
-              {mine ? <div className="pt-1"><CriticWant title={verdict.wildcard.title} year={verdict.wildcard.year} /></div> : null}
+              {mine ? (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <CriticWant title={verdict.wildcard.title} year={verdict.wildcard.year} />
+                  <RateButton title={verdict.wildcard.title} year={verdict.wildcard.year} preview={{ name: verdict.wildcard.title, year: verdict.wildcard.year }} />
+                </div>
+              ) : null}
             </div>
           ) : null}
         </>

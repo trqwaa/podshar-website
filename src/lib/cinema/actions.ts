@@ -10,6 +10,7 @@ import { routing, type Locale } from '@/i18n/routing';
 import {
   ENRICH_BATCH,
   EXPAND_BATCH,
+  addTmdbRef,
   clearMarkFor,
   dropTrailer,
   rateSeasonFor,
@@ -20,13 +21,14 @@ import {
   finishImport,
   markFor,
   saveImportRows,
-  startImport
+  startImport,
+  unrateFor
 } from './catalog';
 import { KINDS, GENRES } from './genres';
 import { askCriticFor } from './critic';
 import { IMPORT_BATCH } from './parse';
-import { FEED_SIZE, feedFor } from './views';
-import type { Card } from './types';
+import { FEED_SIZE, feedFor, findLinesFor, rateStateFor } from './views';
+import type { Card, FoundLine, RateState } from './types';
 
 /**
  * Всё, что кино может менять. Каждое действие берёт человека из сессии:
@@ -263,4 +265,98 @@ export async function wantByTitle(input: unknown): Promise<{ error?: string; ok?
   await markFor(userId, id, { kind: 'want' }, 'manual');
   refresh();
   return { ok: true };
+}
+
+// ─── Окно оценки и «найти и оценить» ────────────────────────────────────────
+
+const StateIn = z.object({ id: Id, locale: LocaleIn });
+
+/** Что у человека уже стоит у тайтла — окно оценки спрашивает это само, по id. */
+export async function rateState(input: unknown): Promise<{ error?: string; state?: RateState }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = StateIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const state = await rateStateFor(userId, parsed.data.id, parsed.data.locale);
+  return state ? { state } : { error: 'gone' };
+}
+
+const RateIn = z.object({
+  id: Id,
+  locale: LocaleIn,
+  /** rate — оценка (весь тайтл или сезон), watched — смотрел без оценки, clear — снять всё. */
+  action: z.enum(['rate', 'watched', 'clear']),
+  rating: z.number().int().min(1).max(10).optional(),
+  season: z.number().int().min(1).max(99).optional()
+});
+
+/**
+ * Оценка из окна — из профиля, поиска, советов критика. Переоценка — та же
+ * оценка поверх; «смотрел без оценки» снимает оценку, но не просмотр.
+ * Оценил то, что было в «хочу», — уходит оттуда (`markFor` 'rate').
+ */
+export async function rateTitle(input: unknown): Promise<{ error?: string; state?: RateState }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = RateIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const { id, locale, action, rating, season } = parsed.data;
+  if (action === 'rate' && !rating) return { error: 'invalid' };
+  const exists = await prisma.cinemaTitle.count({ where: { id } });
+  if (!exists) return { error: 'gone' };
+
+  if (action === 'clear') await clearMarkFor(userId, id);
+  else if (action === 'watched') await unrateFor(userId, id);
+  else if (season) await rateSeasonFor(userId, id, season, rating as number, 'manual');
+  else await markFor(userId, id, { kind: 'rate', rating: rating as number }, 'manual');
+
+  // Высокая оценка — подтянуть соседей, как «зашло» в ленте. После ответа.
+  if (action === 'rate' && (rating ?? 0) >= 8) {
+    after(() => expandTitle(id).catch((error) => console.warn('[podshar] cinema expand:', error)));
+  }
+  refresh();
+  const state = await rateStateFor(userId, id, locale);
+  return state ? { state } : { error: 'gone' };
+}
+
+const FindIn = z.object({ query: z.string().trim().min(2).max(120), locale: LocaleIn, tmdb: z.boolean().default(false) });
+
+/**
+ * «Найти и оценить»: каталог — на каждый ввод (с задержкой, это своя база),
+ * TMDB — только по Enter или кнопке (`tmdb: true`).
+ */
+export async function findTitles(input: unknown): Promise<{ error?: string; local?: FoundLine[]; remote?: FoundLine[] }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = FindIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  return findLinesFor(userId, parsed.data.query, parsed.data.locale, parsed.data.tmdb);
+}
+
+const RefIn = z.object({ tmdb: z.string().regex(/^[mt]\d{1,9}$/) });
+
+/** Строка из TMDB, по которой нажали «оценить» или «хочу», — завести в каталог и отдать id. */
+export async function addFound(input: unknown): Promise<{ error?: string; id?: string }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = RefIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const key = parsed.data.tmdb;
+  const id = await addTmdbRef({ kind: key[0] === 'm' ? 'movie' : 'tv', id: Number(key.slice(1)) }).catch((error) => {
+    console.warn('[podshar] cinema add:', error);
+    return null;
+  });
+  return id ? { id } : { error: 'notFound' };
+}
+
+const TitleIn = z.object({ title: z.string().trim().min(1).max(150), year: z.number().int().min(1870).max(2100).nullable() });
+
+/** Совет критика вне каталога, который хотят оценить: найти в TMDB, завести и отдать id. */
+export async function addByTitle(input: unknown): Promise<{ error?: string; id?: string }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = TitleIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const id = await findOrAddByTitle(parsed.data.title, parsed.data.year, false);
+  return id ? { id } : { error: 'notFound' };
 }

@@ -5,7 +5,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { Locale } from '@/i18n/routing';
 import { authConfigured } from '@/lib/auth/config';
 import { prisma } from '@/lib/db';
-import { catalogNow, cinemaMembers, findOrAddByTitle, marksNow, markFor, rateSeasonFor } from '@/lib/cinema/catalog';
+import { catalogNow, cinemaMembers, findOrAddByTitle, marksNow, markFor, rateSeasonFor, searchCatalog } from '@/lib/cinema/catalog';
 import { recommend, type Catalog, type Mark, type Reason } from '@/lib/cinema/engine';
 import { GENRES, isSeriesKind, typeOf, type TitleType } from '@/lib/cinema/genres';
 import { tasteStats } from '@/lib/cinema/taste';
@@ -304,16 +304,8 @@ async function friends(userId: string, locale: Locale): Promise<string> {
 async function search(userId: string, query: string, locale: Locale): Promise<string> {
   const q = query.trim();
   if (q.length < 2) return 'The query is too short — ask what they meant.';
-  // Названия на языках сайта лежат в JSON, люди — в массивах: одним запросом
-  // по тексту всего этого. Сверху — самое известное.
-  const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT id FROM cinema_titles
-    WHERE title ILIKE ${like} OR "originalTitle" ILIKE ${like} OR names::text ILIKE ${like}
-       OR array_to_string(directors, '|') ILIKE ${like} OR array_to_string("cast", '|') ILIKE ${like}
-    ORDER BY coalesce("imdbVotes", 0) + coalesce("tmdbVotes", 0) * 20 DESC
-    LIMIT 10`;
-  const ids = rows.map((r) => r.id);
+  // Тот же поиск, что у «найти и оценить» в профиле: названия на всех языках и люди.
+  const ids = await searchCatalog(q, 10);
   if (ids.length === 0) return `Nothing called «${q}» in the shared catalogue. It is not there — do not invent its ratings. You can add it to watch later with cinema_mark by title.`;
   const [marks, members] = await Promise.all([marksNow(), cinemaMembers()]);
   const names = shortNames(members);

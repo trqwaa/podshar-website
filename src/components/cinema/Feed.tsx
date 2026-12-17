@@ -7,7 +7,7 @@ import { feedAction, feedMore, type FeedResult } from '@/lib/cinema/actions';
 import type { Card } from '@/lib/cinema/types';
 import { useCinemaTab } from './CinemaApp';
 import { FeedCard, type Done, type FeedVerb } from './FeedCard';
-import { RateSheet } from './RateSheet';
+import { RateDialog } from './RateDialog';
 import { BUTTON } from './styles';
 
 /**
@@ -236,11 +236,27 @@ export function Feed({ initial, attribution }: { initial: Card[]; attribution: s
       ) : null}
 
       {rating ? (
-        <RateSheet
-          title={rating.card.name}
-          current={ratings[rating.card.id]}
+        <RateDialog
+          id={rating.card.id}
+          preview={{ name: rating.card.name, year: rating.card.year, poster: rating.card.poster }}
           onClose={() => setRating(null)}
-          seasons={rating.card.kind === 'series' || rating.card.kind === 'mini' ? (rating.card.seasons ?? 0) : null}
+          onChanged={(state) => {
+            // Сняли оценку или «смотрел» поверх оценки — карточка снова без отметки.
+            const id = rating.card.id;
+            setRatings((r) => {
+              const next = { ...r };
+              if (state.rating !== null) next[id] = Math.round(state.rating);
+              else delete next[id];
+              return next;
+            });
+            setDone((d) => {
+              const next = { ...d };
+              if (state.rating !== null) next[id] = 'rated';
+              else if (state.watched) next[id] = 'watched';
+              else delete next[id];
+              return next;
+            });
+          }}
           onRate={(n, season) => {
             const { index } = rating;
             setRating(null);

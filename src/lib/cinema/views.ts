@@ -3,11 +3,12 @@ import 'server-only';
 import type { Locale } from '@/i18n/routing';
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
-import { catalogNow, cinemaMembers, marksNow, seasonCounts, type CinemaMember } from './catalog';
+import { catalogNow, cinemaMembers, marksNow, searchCatalog, seasonCounts, type CinemaMember } from './catalog';
 import { recommend, type Mark, type RecommendInput, type Suggestion } from './engine';
 import { isSeriesKind, typeOf, type TitleType } from './genres';
 import { tasteStats } from './taste';
-import type { Card, CardReason, ImportHistory, ProfileView, TitleLine } from './types';
+import type { Card, CardReason, FoundLine, ImportHistory, ProfileView, RateState, TitleLine } from './types';
+import { refKey, searchMany, tmdbConfigured } from './tmdb';
 
 /**
  * Кино для страницы и для мопса: карточки ленты, профиль, история импорта.
@@ -285,4 +286,94 @@ export async function cinemaPulse(userId: string, locale: Locale): Promise<{ nam
   });
   if (last?.rating) return { name: last.user.displayName.trim().split(/\s+/)[0].toLowerCase(), title: localName(last.title, locale), rating: last.rating };
   return { catalog: await prisma.cinemaTitle.count() };
+}
+
+// ─── Оценка и «найти и оценить» ─────────────────────────────────────────────
+
+/** Что у человека стоит у тайтла — для окна оценки. Чужого не отдаёт: `userId` из сессии. */
+export async function rateStateFor(userId: string, titleId: string, locale: Locale): Promise<RateState | null> {
+  const [row, mark, seasons] = await Promise.all([
+    prisma.cinemaTitle.findUnique({ where: { id: titleId }, select: { ...LINE, seasons: true } }),
+    prisma.cinemaMark.findUnique({ where: { userId_titleId: { userId, titleId } }, select: { rating: true, watched: true, want: true } }),
+    prisma.cinemaSeasonMark.findMany({ where: { userId, titleId }, select: { season: true, rating: true } })
+  ]);
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: localName(row, locale),
+    year: row.year,
+    type: typeOf(row),
+    poster: row.posterPath,
+    seasons: isSeriesKind(row.kind) ? (row.seasons ?? 0) : null,
+    rating: mark?.rating ?? null,
+    watched: Boolean(mark?.watched),
+    want: Boolean(mark?.want),
+    seasonRatings: Object.fromEntries(seasons.map((s) => [s.season, s.rating]))
+  };
+}
+
+/**
+ * Поиск «найти и оценить»: сначала каталог (названия на всех языках, как у
+ * мопса), а по просьбе — и TMDB. Из TMDB отдаётся только то, чего в каталоге
+ * ещё нет; заводится тайтл, только когда по строке нажали.
+ */
+export async function findLinesFor(userId: string, query: string, locale: Locale, withTmdb: boolean): Promise<{ local: FoundLine[]; remote: FoundLine[] }> {
+  if (!authConfigured()) return { local: [], remote: [] };
+  const [ids, hits] = await Promise.all([
+    searchCatalog(query, 8),
+    withTmdb && tmdbConfigured() ? searchMany(query, locale, 8).catch((error) => (console.warn('[podshar] cinema search:', error), [])) : Promise.resolve([])
+  ]);
+  // Что из найденного в TMDB уже лежит в каталоге — показывать как своё.
+  const known = hits.length
+    ? await prisma.cinemaTitle.findMany({
+        where: { OR: hits.map((h) => ({ tmdbKind: h.ref.kind, tmdbId: h.ref.id })) },
+        select: { id: true, tmdbKind: true, tmdbId: true }
+      })
+    : [];
+  const knownBy = new Map(known.map((k) => [`${k.tmdbKind}:${k.tmdbId}`, k.id]));
+  const localIds = [...new Set([...ids, ...known.map((k) => k.id)])];
+
+  const [rows, marks] = await Promise.all([
+    localIds.length ? prisma.cinemaTitle.findMany({ where: { id: { in: localIds } }, select: { ...LINE, originalTitle: true } }) : [],
+    localIds.length ? prisma.cinemaMark.findMany({ where: { titleId: { in: localIds } }, select: { userId: true, titleId: true, rating: true, watched: true, want: true } }) : []
+  ]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const local = localIds.flatMap((id): FoundLine[] => {
+    const row = byId.get(id);
+    if (!row) return [];
+    const mine = marks.find((m) => m.userId === userId && m.titleId === id);
+    const rated = marks.filter((m) => m.titleId === id && m.rating !== null);
+    const name = localName(row, locale);
+    return [
+      {
+        id,
+        tmdb: null,
+        name,
+        original: row.originalTitle && row.originalTitle !== name ? row.originalTitle : null,
+        year: row.year,
+        series: isSeriesKind(row.kind),
+        poster: row.posterPath,
+        rating: mine?.rating ?? null,
+        watched: Boolean(mine?.watched),
+        want: Boolean(mine?.want),
+        podshar: rated.length ? rated.reduce((s, m) => s + (m.rating as number), 0) / rated.length : null
+      }
+    ];
+  });
+  const remote = hits
+    .filter((h) => !knownBy.has(`${h.ref.kind}:${h.ref.id}`))
+    .map((h): FoundLine => ({
+      id: null,
+      tmdb: refKey(h.ref),
+      name: h.title,
+      original: h.original,
+      year: h.year,
+      series: h.ref.kind === 'tv',
+      poster: h.poster,
+      rating: null,
+      watched: false,
+      want: false,
+      podshar: null
+    }));
+  return { local, remote };
 }

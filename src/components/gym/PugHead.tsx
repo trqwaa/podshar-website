@@ -1,6 +1,8 @@
 'use client';
 
-import { C, LINE, Part } from './pug-parts';
+import { useId } from 'react';
+
+import { C, LINE, Part, PartPath } from './pug-parts';
 
 /**
  * Голова мопса: в профиль и анфас.
@@ -193,6 +195,7 @@ export function HeadFront({
   back = false,
   stern = false,
   brood = false,
+  mood = false,
   blinkClass
 }: {
   hood?: boolean;
@@ -202,9 +205,16 @@ export function HeadFront({
   stern?: boolean;
   /** Задумчивая морда дня отдыха: тяжёлые веки, ровные брови, взгляд в себя — как Левроун на фото. */
   brood?: boolean;
+  /**
+   * Морда мопса-киношника над оценкой (кино, 17 декабря 2026): брови, веки
+   * сверху и снизу, рот, зеленца, румянец и закрытые от кайфа глаза — частями
+   * `…M`, их пишет кадр `RatingPug` по оценке, от отвращения до кайфа.
+   */
+  mood?: boolean;
   blinkClass?: string;
 }) {
-  const hard = stern;
+  const hard = stern && !mood;
+  const clip = `hf${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   if (outline) {
     return (
       <>
@@ -257,6 +267,17 @@ export function HeadFront({
       <path d="M-41 2C-41 16-34 27-21 33C-29 26-33 14-33 0C-33-8-31-16-27-22C-35-16-41-8-41 2Z" fill={C.shade} />
       <path d="M41 2C41 16 34 27 21 33C29 26 33 14 33 0C33-8 31-16 27-22C35-16 41-8 41 2Z" fill={C.shade} />
       <ellipse cx={0} cy={-30} rx={18} ry={6} fill={C.light} />
+      {mood ? (
+        <>
+          <Part name="tintM" opacity={0}>
+            <path d={SKULL_FRONT} fill={C.queasy} fillOpacity={0.55} />
+          </Part>
+          <Part name="blushM" opacity={0}>
+            <ellipse cx={-31} cy={12} rx={6.5} ry={4.2} fill={C.blush} />
+            <ellipse cx={31} cy={12} rx={6.5} ry={4.2} fill={C.blush} />
+          </Part>
+        </>
+      ) : null}
       <Part name="feat">
         {/* Лоб: «отпечаток пальца» и морщины, сходящиеся к нему, и две
             продольные складки над переносицей. */}
@@ -284,6 +305,32 @@ export function HeadFront({
           // Веки опущены наполовину — смотрит в себя, а не на тебя.
           <path d="M-25.5-2.5C-25.5-15.5-6.5-15.5-6.5-2.5C-10-6.5-22-6.5-25.5-2.5ZM6.5-2.5C6.5-15.5 25.5-15.5 25.5-2.5C22-6.5 10-6.5 6.5-2.5Z" fill={C.mask} />
         ) : null}
+        {mood ? (
+          // Веки сверху и снизу — по кругу глаза: прищур отвращения, скука,
+          // щёки, подпирающие глаз на улыбке. Закрытые от кайфа — дуги «^».
+          <>
+            <defs>
+              <clipPath id={`${clip}l`}>
+                <circle cx={-16} cy={-4} r={11.2} />
+              </clipPath>
+              <clipPath id={`${clip}r`}>
+                <circle cx={16} cy={-4} r={11.2} />
+              </clipPath>
+            </defs>
+            <g clipPath={`url(#${clip}l)`}>
+              <PartPath name="lidML" fill={C.mask} />
+              <PartPath name="lowML" fill={C.mask} />
+            </g>
+            <g clipPath={`url(#${clip}r)`}>
+              <PartPath name="lidMR" fill={C.mask} />
+              <PartPath name="lowMR" fill={C.mask} />
+            </g>
+            <Part name="blissM" opacity={0}>
+              {/* Светлой шерстью по тёмной маске: тушью дуга на маске не видна. */}
+              <path d="M-23.5-2Q-16-11.5-8.5-2M8.5-2Q16-11.5 23.5-2" stroke={C.skin} strokeWidth={2.8} fill="none" strokeLinecap="round" />
+            </Part>
+          </>
+        ) : null}
         {/* Складки под глазами. */}
         <path d="M-25 7Q-16 11-7 6M7 6Q16 11 25 7" stroke={C.skin} strokeOpacity={0.28} strokeWidth={1.4} fill="none" strokeLinecap="round" />
         <Part name="lidF">
@@ -292,7 +339,12 @@ export function HeadFront({
         <Part name="blinkF" opacity={0} className={blinkClass} style={blinkClass ? { transformBox: 'fill-box', transformOrigin: 'center top' } : undefined}>
           <path d="M-25.5-4C-25.5-15.5-6.5-15.5-6.5-4C-6.5 6-25.5 6-25.5-4ZM6.5-4C6.5-15.5 25.5-15.5 25.5-4C25.5 6 6.5 6 6.5-4Z" fill={C.mask} />
         </Part>
-        {hard ? (
+        {mood ? (
+          <>
+            <PartPath name="browML" stroke={C.mask} strokeWidth={3} fill="none" strokeLinecap="round" />
+            <PartPath name="browMR" stroke={C.mask} strokeWidth={3} fill="none" strokeLinecap="round" />
+          </>
+        ) : hard ? (
           <SternBrow />
         ) : brood ? (
           <path d="M-26-13.5Q-17-16-8-12.5M8-12.5Q17-16 26-13.5" stroke={C.mask} strokeWidth={2.8} fill="none" strokeLinecap="round" />
@@ -310,14 +362,18 @@ export function HeadFront({
         <path d="M-9.5 12C-9.5 7.5 9.5 7.5 9.5 12C9.5 16.6 4.6 18.6 0 18.6C-4.6 18.6-9.5 16.6-9.5 12Z" fill={C.ink} />
         <path d="M-5.4 11.2Q-3.2 13-5.2 15.2M5.4 11.2Q3.2 13 5.2 15.2" stroke={C.mask} strokeWidth={1.4} fill="none" strokeLinecap="round" />
         <path d="M-2.6 9.6Q0 8.8 2.6 9.6" stroke={C.white} strokeOpacity={0.25} strokeWidth={1} fill="none" strokeLinecap="round" />
-        <path
-          d={hard || brood ? 'M0 18.6V22.4M-14.5 28.4Q-8 22.4 0 22.8Q8 22.4 14.5 28.4' : 'M0 18.6V22.4M-14 23.4Q-7 28.6 0 22.4Q7 28.6 14 23.4'}
-          stroke={C.skin}
-          strokeOpacity={0.5}
-          strokeWidth={2}
-          fill="none"
-          strokeLinecap="round"
-        />
+        {mood ? (
+          <PartPath name="mouthM" stroke={C.skin} strokeOpacity={0.7} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        ) : (
+          <path
+            d={hard || brood ? 'M0 18.6V22.4M-14.5 28.4Q-8 22.4 0 22.8Q8 22.4 14.5 28.4' : 'M0 18.6V22.4M-14 23.4Q-7 28.6 0 22.4Q7 28.6 14 23.4'}
+            stroke={C.skin}
+            strokeOpacity={0.5}
+            strokeWidth={2}
+            fill="none"
+            strokeLinecap="round"
+          />
+        )}
         <path d="M-22 16Q-24.5 24-18.5 30.5M22 16Q24.5 24 18.5 30.5" stroke={C.ink} strokeOpacity={0.35} strokeWidth={1.4} fill="none" strokeLinecap="round" />
         <path d="M-8 30.6Q0 33.8 8 30.6" stroke={C.ink} strokeOpacity={0.45} strokeWidth={1.4} fill="none" strokeLinecap="round" />
         <Part name="tongueF" opacity={0}>

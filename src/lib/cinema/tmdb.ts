@@ -128,6 +128,40 @@ export async function searchByTitle(title: string, year: number | null, series =
   return null;
 }
 
+/** Кандидат поиска «найти и оценить»: что показать в строке до того, как тайтл заведён. */
+export type TmdbHit = { ref: TmdbRef; title: string; original: string | null; year: number | null; poster: string | null };
+
+const TMDB_LANG = { ru: 'ru-RU', uk: 'uk-UA', en: 'en-US', de: 'de-DE' } as const;
+
+/**
+ * Поиск по TMDB списком — для «найти и оценить» в профиле: «зелёная миля»
+ * находит «The Green Mile», потому что TMDB ищет и по переводам. Только по
+ * действию человека (Enter или кнопка), не на каждую букву. Фильмы и сериалы,
+ * людей и прочее — мимо; сверху — то, что TMDB считает самым известным.
+ */
+export async function searchMany(query: string, lang: keyof typeof TMDB_LANG, limit = 8): Promise<TmdbHit[]> {
+  const json = await get('/search/multi', { query, include_adult: 'false', language: TMDB_LANG[lang], page: '1' });
+  return arr(json?.results)
+    .filter((r) => r.media_type === 'movie' || r.media_type === 'tv')
+    .flatMap((r): TmdbHit[] => {
+      const id = num(r.id);
+      const tv = r.media_type === 'tv';
+      const title = str(tv ? r.name : r.title);
+      if (!id || !title) return [];
+      const original = str(tv ? r.original_name : r.original_title);
+      return [
+        {
+          ref: { kind: tv ? 'tv' : 'movie', id },
+          title,
+          original: original && original !== title ? original : null,
+          year: yearOf(tv ? r.first_air_date : r.release_date),
+          poster: str(r.poster_path)
+        }
+      ];
+    })
+    .slice(0, limit);
+}
+
 const LANGS = ['ru', 'uk', 'de'] as const;
 
 export async function details(ref: TmdbRef): Promise<TmdbTitle | null> {

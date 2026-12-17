@@ -162,7 +162,7 @@ export async function markFor(userId: string, titleId: string, action: MarkActio
  * оценённым сезонам, без округления: 8 и 9 — это 8.5. Её и видят лента,
  * профиль и рейт подшара.
  */
-export async function rateSeasonFor(userId: string, titleId: string, season: number, rating: number) {
+export async function rateSeasonFor(userId: string, titleId: string, season: number, rating: number, source = 'feed') {
   await prisma.cinemaSeasonMark.upsert({
     where: { userId_titleId_season: { userId, titleId, season } },
     create: { userId, titleId, season, rating },
@@ -170,7 +170,7 @@ export async function rateSeasonFor(userId: string, titleId: string, season: num
   });
   const seasons = await prisma.cinemaSeasonMark.findMany({ where: { userId, titleId }, select: { rating: true } });
   const mean = seasons.reduce((sum, s) => sum + s.rating, 0) / seasons.length;
-  await markFor(userId, titleId, { kind: 'rate', rating: Math.round(mean * 100) / 100 }, 'feed');
+  await markFor(userId, titleId, { kind: 'rate', rating: Math.round(mean * 100) / 100 }, source);
   return { mean, count: seasons.length };
 }
 
@@ -188,6 +188,36 @@ export async function clearMarkFor(userId: string, titleId: string) {
     where: { userId, titleId },
     data: { rating: null, ratedAt: null, watched: false, reaction: null, reactedAt: null }
   });
+}
+
+/**
+ * «Смотрел без оценки» поверх оценки: оценка и сезоны снимаются, просмотр
+ * остаётся. Промахнулся оценкой, но смотрел — это не то же, что «снять».
+ */
+export async function unrateFor(userId: string, titleId: string) {
+  await prisma.cinemaSeasonMark.deleteMany({ where: { userId, titleId } });
+  await markFor(userId, titleId, { kind: 'watched' }, 'manual');
+  await prisma.cinemaMark.updateMany({ where: { userId, titleId }, data: { rating: null, ratedAt: null } });
+}
+
+/**
+ * Каталог по названию на любом языке сайта и по людям — для мопса и для
+ * «найти и оценить» в профиле. Названия на языках лежат в JSON, люди — в
+ * массивах: одним запросом по тексту всего этого. Сверху — самое известное.
+ */
+export async function searchCatalog(query: string, limit = 10): Promise<string[]> {
+  // «ё» и «е» — одна буква: «зеленая миля» должна найти «Зелёную милю».
+  const q = query.trim().replace(/ё/g, 'е').replace(/Ё/g, 'Е');
+  if (q.length < 2) return [];
+  const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM cinema_titles
+    WHERE translate(title, 'ёЁ', 'еЕ') ILIKE ${like} OR translate("originalTitle", 'ёЁ', 'еЕ') ILIKE ${like}
+       OR translate(names::text, 'ёЁ', 'еЕ') ILIKE ${like}
+       OR array_to_string(directors, '|') ILIKE ${like} OR array_to_string("cast", '|') ILIKE ${like}
+    ORDER BY coalesce("imdbVotes", 0) + coalesce("tmdbVotes", 0) * 20 DESC
+    LIMIT ${limit}`;
+  return rows.map((r) => r.id);
 }
 
 // ─── Импорт ─────────────────────────────────────────────────────────────────
@@ -642,6 +672,18 @@ export async function findOrAddByTitle(query: string, year: number | null, serie
   if (existing) return existing.id;
   const d = await details(ref);
   return d ? addTmdbTitle(d, 'pug') : null;
+}
+
+/**
+ * Завести тайтл по ссылке TMDB — из поиска «найти и оценить»: человек выбрал
+ * строку из списка TMDB, а в каталоге её ещё нет. Уже есть — тот же id.
+ */
+export async function addTmdbRef(ref: TmdbRef): Promise<string | null> {
+  if (!tmdbConfigured()) return null;
+  const existing = await prisma.cinemaTitle.findUnique({ where: { tmdbKind_tmdbId: { tmdbKind: ref.kind, tmdbId: ref.id } }, select: { id: true } });
+  if (existing) return existing.id;
+  const d = await details(ref);
+  return d ? addTmdbTitle(d, 'search') : null;
 }
 
 /**
