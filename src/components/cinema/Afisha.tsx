@@ -5,11 +5,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/routing';
 
 import { addFound, afishaNow, afishaToCalendar, editMark } from '@/lib/cinema/actions';
-import { posterUrl } from '@/lib/cinema/poster';
 import type { AfishaLine, AfishaReason, AfishaShow, AfishaView } from '@/lib/cinema/types';
 import { useCinemaTab } from './CinemaApp';
+import { Poster } from './Poster';
 import { BUTTON, CHIP, GHOST, GHOST_LIGHT, INPUT } from './styles';
-import { TitleOpener } from './TitleDialog';
+import { TitleOpener } from './TitleOpener';
 
 /**
  * Афиша — что идёт в Arena у Sihlcity и в blue Cinema Цюриха, для ирл-встреч
@@ -414,7 +414,6 @@ function FilmTile({
 }) {
   const t = useTranslations('cinema.afisha');
   const [all, setAll] = useState(false);
-  const src = posterUrl(line.poster, 'w185');
   const byDay = useMemo(() => {
     const map = new Map<string, AfishaShow[]>();
     for (const s of line.shows) map.set(dayOf(s.at), [...(map.get(dayOf(s.at)) ?? []), s]);
@@ -428,14 +427,7 @@ function FilmTile({
       <div className="flex gap-3 sm:gap-4">
         {/* Постер и название — окно фильма со всей инфой. */}
         <TitleOpener id={line.id} tmdb={line.tmdb} preview={preview} className="shrink-0">
-          {src ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={src} alt="" loading="lazy" decoding="async" className="h-40 w-[6.7rem] rounded-[8px] bg-sunk object-cover sm:h-44 sm:w-[7.35rem]" />
-          ) : (
-            <span aria-hidden="true" className="flex h-40 w-[6.7rem] items-end overflow-hidden rounded-[8px] bg-ink p-2 text-xs font-bold lowercase leading-tight text-surface sm:h-44 sm:w-[7.35rem]">
-              {line.title}
-            </span>
-          )}
+          <Poster path={line.poster} name={line.title} className="h-40 w-[6.7rem] rounded-[8px] sm:h-44 sm:w-[7.35rem]" text="text-xs" />
         </TitleOpener>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <TitleOpener id={line.id} tmdb={line.tmdb} preview={preview}>

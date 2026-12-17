@@ -372,25 +372,34 @@ async function letterboxdTitles(rows: ImportRow[], source: ImportSource = 'lette
   const keyMap = new Map<string, { id: string; letterboxdUri: string | null }>();
   for (const t of byKey) if (t.matchKey && !keyMap.has(t.matchKey)) keyMap.set(t.matchKey, t);
 
-  const out: (string | null)[] = [];
-  for (const row of rows) {
+  // Сначала то, что уже есть; новые тайтлы — одной пачкой, а не запросом на
+  // каждую строку: первый импорт Letterboxd — сотни новых фильмов на пачку.
+  const out: (string | null)[] = rows.map(() => null);
+  const fresh = new Map<string, ImportRow>();
+  const links: { id: string; uri: string }[] = [];
+  rows.forEach((row, k) => {
     const key = matchKeyOf(row.title, row.year);
     const known = (row.letterboxdUri && uriMap.get(row.letterboxdUri)) || keyMap.get(key)?.id;
-    if (known) {
-      // Нашли по названию тайтл из IMDb — запомним и ссылку Letterboxd.
-      const hit = keyMap.get(key);
-      if (row.letterboxdUri && hit && hit.id === known && !hit.letterboxdUri && !uriMap.has(row.letterboxdUri)) {
-        await prisma.cinemaTitle.update({ where: { id: known }, data: { letterboxdUri: row.letterboxdUri } }).catch(() => undefined);
-        uriMap.set(row.letterboxdUri, known);
-        hit.letterboxdUri = row.letterboxdUri;
-      }
-      out.push(known);
-      continue;
+    if (!known) {
+      if (!fresh.has(key)) fresh.set(key, row);
+      return;
     }
-    const created = await prisma.cinemaTitle.create({
-      data: {
+    // Нашли по названию тайтл из IMDb — запомним и ссылку Letterboxd.
+    const hit = keyMap.get(key);
+    if (row.letterboxdUri && hit && hit.id === known && !hit.letterboxdUri && !uriMap.has(row.letterboxdUri)) {
+      links.push({ id: known, uri: row.letterboxdUri });
+      uriMap.set(row.letterboxdUri, known);
+      hit.letterboxdUri = row.letterboxdUri;
+    }
+    out[k] = known;
+  });
+  await Promise.all(links.map((l) => prisma.cinemaTitle.update({ where: { id: l.id }, data: { letterboxdUri: l.uri } }).catch(() => undefined)));
+
+  if (fresh.size) {
+    const created = await prisma.cinemaTitle.createManyAndReturn({
+      data: [...fresh.entries()].map(([key, row]) => ({
         ...EMPTY,
-        letterboxdUri: row.letterboxdUri ?? null,
+        letterboxdUri: row.letterboxdUri && !uriMap.has(row.letterboxdUri) ? row.letterboxdUri : null,
         kind: row.kind,
         title: row.title,
         originalTitle: row.originalTitle ?? null,
@@ -398,12 +407,14 @@ async function letterboxdTitles(rows: ImportRow[], source: ImportSource = 'lette
         matchKey: key,
         genres: row.genres ?? [],
         source
-      },
-      select: { id: true }
+      })),
+      skipDuplicates: true,
+      select: { id: true, matchKey: true }
     });
-    keyMap.set(key, { id: created.id, letterboxdUri: row.letterboxdUri ?? null });
-    if (row.letterboxdUri) uriMap.set(row.letterboxdUri, created.id);
-    out.push(created.id);
+    for (const t of created) if (t.matchKey) keyMap.set(t.matchKey, { id: t.id, letterboxdUri: null });
+    rows.forEach((row, k) => {
+      if (!out[k]) out[k] = keyMap.get(matchKeyOf(row.title, row.year))?.id ?? null;
+    });
   }
   return out;
 }

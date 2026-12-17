@@ -16,7 +16,7 @@ import { useTranslations } from 'next-intl';
  * клик, клавиатура — стрелки и Enter (цифры 1–9 и 0 ловит само окно).
  */
 
-export const STEPS = Array.from({ length: 10 }, (_, k) => k + 1);
+const STEPS = Array.from({ length: 10 }, (_, k) => k + 1);
 
 /** Сам знак шага. Свой символ «из подшара» — сюда, вместо цифры. */
 function StepMark({ n }: { n: number }) {

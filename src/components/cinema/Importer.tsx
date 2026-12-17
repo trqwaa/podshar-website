@@ -16,18 +16,6 @@ import {
   parseLetterboxd,
   type Parsed
 } from '@/lib/cinema/parse';
-import {
-  decodeText,
-  isTraktFile,
-  looksLikeKinopoisk,
-  looksLikeMalXml,
-  looksLikeShikimori,
-  looksLikeTrakt,
-  parseKinopoisk,
-  parseMalXml,
-  parseShikimori,
-  parseTrakt
-} from '@/lib/cinema/parse-more';
 import { readZip } from '@/lib/cinema/zip';
 import type { ImportHistory } from '@/lib/cinema/types';
 import { BUTTON, GHOST, GHOST_LIGHT } from './styles';
@@ -47,7 +35,7 @@ import { BUTTON, GHOST, GHOST_LIGHT } from './styles';
  */
 
 /** Название площадки на экране. Кинопоиск — из каталога: у него есть русское имя. */
-export const SOURCE_NAMES: Record<string, string> = {
+const SOURCE_NAMES: Record<string, string> = {
   imdb: 'IMDb',
   letterboxd: 'Letterboxd',
   shikimori: 'Shikimori',
@@ -100,6 +88,9 @@ export function Importer({
     try {
       let parsed: Parsed | null = null;
       const name = file.name.toLowerCase();
+      // Разбор Кинопоиска, Trakt, Shikimori и MAL — только когда выбрали файл:
+      // со страницей кино его везти незачем.
+      const { decodeText, isTraktFile, looksLikeKinopoisk, looksLikeMalXml, looksLikeShikimori, looksLikeTrakt, parseKinopoisk, parseMalXml, parseShikimori, parseTrakt } = await import('@/lib/cinema/parse-more');
       if (/\.zip$/i.test(name) || file.type === 'application/zip') {
         const data = await file.arrayBuffer();
         const files = await readZip(data, LETTERBOXD_FILES);

@@ -2,7 +2,6 @@ import { getTranslations } from 'next-intl/server';
 
 import { Link, type Locale } from '@/i18n/routing';
 import type { CinemaMember } from '@/lib/cinema/catalog';
-import { posterUrl } from '@/lib/cinema/poster';
 import type { ProfileView, TitleLine } from '@/lib/cinema/types';
 import type { Slice } from '@/lib/cinema/taste';
 import { FavouritePicker, Unwant } from './ProfileControls';
@@ -11,7 +10,8 @@ import { criticLines, criticOf } from '@/lib/cinema/critic';
 import { modelConfigured } from '@/lib/assistant/model';
 import { tmdbConfigured } from '@/lib/cinema/tmdb';
 import { FindAndRate, RateButton } from './RateControls';
-import { TitleOpener } from './TitleDialog';
+import { Poster } from './Poster';
+import { TitleOpener } from './TitleOpener';
 import { TAB } from './styles';
 
 /**
@@ -200,26 +200,11 @@ export async function ProfilePane({
   );
 }
 
-function Thumb({ line, size: scale = 'md' }: { line: TitleLine | null; size?: 'md' | 'lg' }) {
-  // Крупнее, чем было (NellleT, 17 декабря): постер читается, а название помещается.
-  const big = scale === 'lg';
-  const size = big ? 'h-32 w-[5.35rem]' : 'h-[6.6rem] w-[4.4rem]';
-  const src = posterUrl(line?.poster, big ? 'w342' : 'w185');
-  if (!line) return <span aria-hidden="true" className={`${size} shrink-0 rounded-[6px] border-2 border-dashed border-rule`} />;
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" loading="lazy" decoding="async" className={`${size} shrink-0 rounded-[6px] bg-sunk object-cover`} />
-  ) : (
-    // Постера нет (TMDB ещё не дотянут) — обложка из названия, как в ленте,
-    // а не одна буква: «The Dark Knight» должен читаться и без картинки.
-    <span aria-hidden="true" className={`${size} flex shrink-0 flex-col justify-between overflow-hidden rounded-[6px] bg-ink p-1.5 text-surface`}>
-      <span className={`line-clamp-4 break-words font-bold lowercase leading-[1.05] ${big ? 'text-[0.6875rem]' : 'text-[0.5625rem]'}`}>{line.name}</span>
-      <span className="flex items-center justify-between text-[0.5rem] text-surface/60">
-        {line.year ?? ''}
-        <span className="h-1 w-1 rounded-full bg-reactor" />
-      </span>
-    </span>
-  );
+/** Постер в строке профиля; пустое место под любимое — пунктиром. Крупнее, чем было (NellleT, 17 декабря): постер читается, а название помещается. */
+function Thumb({ line, size = 'md' }: { line: TitleLine | null; size?: 'md' | 'lg' }) {
+  const box = size === 'lg' ? 'h-32 w-[5.35rem]' : 'h-[6.6rem] w-[4.4rem]';
+  if (!line) return <span aria-hidden="true" className={`${box} shrink-0 rounded-[6px] border-2 border-dashed border-rule`} />;
+  return <Poster path={line.poster} name={line.name} year={line.year} width={size === 'lg' ? 'w342' : 'w185'} className={box} text={size === 'lg' ? 'text-[0.6875rem]' : 'text-[0.5625rem]'} />;
 }
 
 function Histogram({ values }: { values: number[] }) {
@@ -408,13 +393,5 @@ async function Critic({ memberId, name, mine, locale }: { memberId: string; name
 }
 
 function CriticThumb({ poster, name }: { poster: string | null; name: string }) {
-  const src = posterUrl(poster, 'w154');
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" loading="lazy" decoding="async" className="h-28 w-[4.7rem] shrink-0 rounded-[6px] bg-surface object-cover" />
-  ) : (
-    <span aria-hidden="true" className="flex h-28 w-[4.7rem] shrink-0 items-end rounded-[6px] bg-ink p-1.5 text-[0.5625rem] font-bold lowercase leading-tight text-surface">
-      {name}
-    </span>
-  );
+  return <Poster path={poster} name={name} width="w185" className="h-28 w-[4.7rem]" text="text-[0.5625rem]" />;
 }

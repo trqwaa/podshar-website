@@ -27,7 +27,9 @@ import {
 import { KINDS, GENRES } from './genres';
 import { askCriticFor } from './critic';
 import { IMPORT_BATCH, IMPORT_SOURCES } from './parse';
-import { FEED_SIZE, afishaFor, feedFor, findLinesFor, rateStateFor, titleInfoFor } from './views';
+import { FEED_SIZE, feedFor } from './views';
+import { afishaFor } from './views-afisha';
+import { findLinesFor, rateStateFor, titleInfoFor } from './views-title';
 import type { AfishaView, Card, FoundLine, RateState, TitleInfo } from './types';
 import { CINEMAS, isCinemaId, refreshStale, showingOf, type CinemaId } from './afisha';
 import { putEventExtra } from '@/lib/calendar/extras';

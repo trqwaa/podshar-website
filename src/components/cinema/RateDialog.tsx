@@ -6,8 +6,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
 
 import { rateState, rateTitle } from '@/lib/cinema/actions';
-import { posterUrl } from '@/lib/cinema/poster';
 import type { RateState } from '@/lib/cinema/types';
+import { Poster } from './Poster';
 import { RatingPug } from './RatingPug';
 import { RatingScale } from './RatingScale';
 import { BUTTON, GHOST } from './styles';
@@ -187,7 +187,6 @@ export function RateDialog({
 
   const name = state?.name ?? preview?.name ?? '';
   const year = state?.year ?? preview?.year ?? null;
-  const poster = posterUrl(state?.poster ?? preview?.poster, 'w154');
   const face = hover ?? picked ?? chosen ?? (now !== null ? Math.round(now) : null);
   const decimal = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 
@@ -209,14 +208,7 @@ export function RateDialog({
         className="relative flex max-h-[94dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-block border-2 border-rule bg-surface p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:rounded-block sm:p-5"
       >
         <div className="flex items-start gap-3">
-          {poster ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={poster} alt="" className="h-16 w-11 shrink-0 rounded-[6px] bg-sunk object-cover" />
-          ) : (
-            <span aria-hidden="true" className="flex h-16 w-11 shrink-0 items-end overflow-hidden rounded-[6px] bg-ink p-1 text-[0.5rem] font-bold lowercase leading-tight text-surface">
-              {name}
-            </span>
-          )}
+          <Poster path={state?.poster ?? preview?.poster} name={name} width="w154" className="h-16 w-11" text="text-[0.5rem]" />
           <div className="min-w-0 flex-1">
             <p className="ps-label">{t('title')}</p>
             <p id={`rate-${id}`} className="line-clamp-2 text-lg font-bold leading-tight">

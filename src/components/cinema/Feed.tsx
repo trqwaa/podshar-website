@@ -7,7 +7,7 @@ import { feedAction, feedMore, type FeedResult } from '@/lib/cinema/actions';
 import type { Card } from '@/lib/cinema/types';
 import { useCinemaTab } from './CinemaApp';
 import { FeedCard, type Done, type FeedVerb } from './FeedCard';
-import { RateDialog } from './RateDialog';
+import { RateDialog } from './dialogs';
 import { BUTTON } from './styles';
 
 /**

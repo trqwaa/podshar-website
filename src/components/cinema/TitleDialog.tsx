@@ -8,6 +8,7 @@ import { useRouter } from '@/i18n/routing';
 import { addFound, editMark, titleInfo } from '@/lib/cinema/actions';
 import { posterUrl } from '@/lib/cinema/poster';
 import type { TitleInfo } from '@/lib/cinema/types';
+import { Poster } from './Poster';
 import { RateDialog, type RatePreview } from './RateDialog';
 import { BUTTON, CHIP, GHOST } from './styles';
 
@@ -137,7 +138,6 @@ export function TitleDialog({
     }
   };
   const name = info?.name ?? preview.name;
-  const poster = posterUrl(info?.poster ?? preview.poster, 'w342');
   const backdrop = posterUrl(info?.backdrop, 'w780');
 
   return createPortal(
@@ -164,14 +164,7 @@ export function TitleDialog({
 
         <div className="flex flex-col gap-4 p-4 sm:p-6">
           <div className={`flex gap-4 ${backdrop ? '-mt-16 sm:-mt-20' : ''}`}>
-            {poster ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={poster} alt="" className="relative h-40 w-[6.7rem] shrink-0 rounded-[8px] border-2 border-surface bg-sunk object-cover sm:h-52 sm:w-[8.7rem]" />
-            ) : (
-              <span aria-hidden="true" className="relative flex h-40 w-[6.7rem] shrink-0 items-end overflow-hidden rounded-[8px] border-2 border-surface bg-ink p-2 text-xs font-bold lowercase leading-tight text-surface sm:h-52 sm:w-[8.7rem]">
-                {name}
-              </span>
-            )}
+            <Poster path={info?.poster ?? preview.poster} name={name} year={info?.year} width="w342" eager className="relative h-40 w-[6.7rem] rounded-[8px] border-2 border-surface sm:h-52 sm:w-[8.7rem]" text="text-xs" />
             <div className={`flex min-w-0 flex-1 flex-col gap-1 ${backdrop ? 'pt-16 sm:pt-20' : ''}`}>
               <h2 id="title-dialog-name" className="text-xl font-bold leading-tight sm:text-2xl">
                 {name}
@@ -293,35 +286,5 @@ function Stat({ label, value, note, strong = false }: { label: string; value: st
       <span className="text-xl font-bold tabular-nums">{value}</span>
       {note ? <span className={`truncate text-xs ${strong ? 'text-surface/70' : 'text-ink-muted'}`}>{note}</span> : null}
     </div>
-  );
-}
-
-/**
- * Кнопка, открывающая окно фильма: оборачивает постер с названием в строке
- * профиля, поиска, у критика. Внутри — только картинка и текст, без своих
- * кнопок: кнопка в кнопке недопустима.
- */
-export function TitleOpener({
-  id,
-  tmdb,
-  preview,
-  className = '',
-  children
-}: {
-  id?: string | null;
-  tmdb?: string | null;
-  preview: RatePreview;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  const t = useTranslations('cinema.titleInfo');
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={t('open', { name: preview.name })} className={`min-w-0 text-left ${className}`}>
-        {children}
-      </button>
-      {open ? <TitleDialog id={id} tmdb={tmdb} preview={preview} onClose={() => setOpen(false)} /> : null}
-    </>
   );
 }

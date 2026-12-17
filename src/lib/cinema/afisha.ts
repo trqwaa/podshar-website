@@ -194,12 +194,16 @@ export function parseArenaDay(html: string, day: string, site: string): AfishaFi
 
 async function fetchArena(src: Source): Promise<AfishaFilm[]> {
   const byFilm = new Map<string, AfishaFilm>();
-  for (const day of zurichDays(ARENA_DAYS)) {
-    const html = await get(`${src.site}/tickets-kaufen?StartDate=${day}`).catch((error) => {
+  // Восемь дней — четыре запроса разом: по одному это полминуты в `after()`.
+  const days = zurichDays(ARENA_DAYS);
+  const pages = await mapLimit(days, 4, (day) =>
+    get(`${src.site}/tickets-kaufen?StartDate=${day}`).catch((error) => {
       console.warn('[podshar] afisha arena:', day, error instanceof Error ? error.message : error);
       return '';
-    });
-    for (const film of parseArenaDay(html, day, src.site)) {
+    })
+  );
+  for (const [k, day] of days.entries()) {
+    for (const film of parseArenaDay(pages[k], day, src.site)) {
       const had = byFilm.get(film.key);
       if (had) {
         const seen = new Set(had.shows.map((s) => s.url));
