@@ -14,11 +14,15 @@ import { parseCsv } from '@/lib/gym/csv';
 
 import { genresFromImdb, kindFromImdb, matchKeyOf, type Genre, type Kind } from './genres';
 
-export type ImportSource = 'imdb' | 'letterboxd';
+/** Откуда импорт. Новые площадки (17 декабря 2026) разбирает `parse-more.ts`. */
+export const IMPORT_SOURCES = ['imdb', 'letterboxd', 'kinopoisk', 'shikimori', 'mal', 'trakt'] as const;
+export type ImportSource = (typeof IMPORT_SOURCES)[number];
 
 export type ImportRow = {
   imdbId?: string;
   letterboxdUri?: string;
+  /** Номер TMDB, если площадка его знает (Trakt): `m123` — фильм, `t456` — сериал. */
+  tmdb?: string;
   title: string;
   originalTitle?: string;
   year?: number;

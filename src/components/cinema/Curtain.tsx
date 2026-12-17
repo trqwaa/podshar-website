@@ -78,6 +78,8 @@ export function Curtain({ title }: { title: string }) {
   const opened = useRef(false);
   const root = useRef<SVGSVGElement | null>(null);
   const shell = useRef<HTMLDivElement | null>(null);
+  const board = useRef<HTMLDivElement | null>(null);
+  const sign = useRef<HTMLSpanElement | null>(null);
 
   const start = useCallback(() => {
     if (opened.current) return;
@@ -110,6 +112,29 @@ export function Curtain({ title }: { title: string }) {
     const edges = get('edge');
     const ties = get('tie');
     const folds = get('folds');
+
+    // Надпись с занавеса летит на своё место в шапке раздела и там остаётся:
+    // ровно та же вывеска в em, поэтому хватает сдвига и масштаба. Плашка
+    // под ней тает, пока полотна поднимаются; в шапке надпись спрятана до
+    // приземления, чтобы не было двух.
+    const target = document.querySelector<HTMLElement>('[data-cinema-sign]');
+    // Двигается сама надпись, без полей вокруг: её размер и сравнивается с шапкой.
+    const lockup = sign.current?.firstElementChild as HTMLElement | null | undefined;
+    const from = lockup?.getBoundingClientRect();
+    const to = target?.getBoundingClientRect();
+    const ease = 'cubic-bezier(0.65, 0, 0.35, 1)';
+    if (target && from && to && to.width > 0 && from.width > 0) {
+      const k = to.width / from.width;
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      target.style.visibility = 'hidden';
+      if (lockup) lockup.style.transformOrigin = 'center';
+      lockup?.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${k})` }], { duration: OPEN_MS, easing: ease, fill: 'forwards' });
+    } else {
+      sign.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+    }
+    board.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OPEN_MS * 0.45, easing: 'ease-out', fill: 'forwards' });
+
     let raf = 0;
     let begin = 0;
     const frame = (now: number) => {
@@ -125,13 +150,18 @@ export function Curtain({ title }: { title: string }) {
       for (const el of folds) el.setAttribute('gradientTransform', d.folds);
       if (p < 1) raf = requestAnimationFrame(frame);
       else if (shell.current) {
+        // Надпись приземлилась: в шапке — настоящая, на занавесе — тает вместе с ним.
+        if (target) target.style.visibility = '';
         shell.current.style.transition = `opacity ${FADE_MS}ms ease-out`;
         shell.current.style.opacity = '0';
         window.setTimeout(() => setGone(true), FADE_MS);
       }
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (target) target.style.visibility = '';
+    };
   }, [open]);
 
   if (gone || still) return null;
@@ -188,23 +218,16 @@ export function Curtain({ title }: { title: string }) {
         />
       </motion.div>
 
-      {/* Вывеска на занавесе — та же, что в шапке раздела. */}
-      <motion.div
-        className="absolute inset-x-0 top-1/2 mx-auto w-[min(92vw,46rem)]"
-        // Сдвиг на половину — через framer: он пишет весь `transform` сам, и
-        // класс с translate молча проиграл бы.
-        style={{ y: '-50%' }}
-        initial={false}
-        animate={open ? { opacity: 0, scale: 0.94 } : { opacity: 1, scale: 1 }}
-        transition={{ duration: 0.4, ease: 'easeOut' }}
-      >
-        <div className="relative overflow-hidden rounded-block border-2 border-curtain-gold/80 bg-curtain-deep/85 px-5 pb-6 pt-8 sm:px-10 sm:pb-9 sm:pt-11">
+      {/* Вывеска на занавесе — та же, что в шапке раздела; при подъёме
+          надпись перелетает в шапку, а плашка тает. */}
+      <div className="absolute inset-x-0 top-1/2 mx-auto flex w-[min(94vw,52rem)] -translate-y-1/2 justify-center">
+        <div ref={board} className="absolute inset-0 overflow-hidden rounded-block border-2 border-curtain-gold/80 bg-curtain-deep/85">
           <MarqueeDecor />
-          <span className="relative block">
-            <CinemaLockup title={title} big />
-          </span>
         </div>
-      </motion.div>
+        <span ref={sign} className="relative block px-5 pb-7 pt-9 sm:px-10 sm:pb-10 sm:pt-12">
+          <CinemaLockup title={title} size="curtain" />
+        </span>
+      </div>
     </div>
   );
 }

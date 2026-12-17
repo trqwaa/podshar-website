@@ -9,6 +9,7 @@ import { posterUrl } from '@/lib/cinema/poster';
 import type { AfishaLine, AfishaReason, AfishaShow, AfishaView } from '@/lib/cinema/types';
 import { useCinemaTab } from './CinemaApp';
 import { BUTTON, CHIP, GHOST, GHOST_LIGHT, TAB } from './styles';
+import { TitleOpener } from './TitleDialog';
 
 /**
  * Афиша — что идёт в Arena у Sihlcity и в blue Cinema Цюриха, для ирл-встреч
@@ -38,7 +39,9 @@ export function Afisha() {
   const [view, setView] = useState<AfishaView | null>(null);
   const [failed, setFailed] = useState(false);
   const [day, setDay] = useState<string | null>(null);
-  const [cinema, setCinema] = useState<string | null>(null);
+  /** Сеть: Arena или blue — blue на экране одна, её залы — выпадающим списком. */
+  const [chain, setChain] = useState<'arena' | 'blue' | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
   const [original, setOriginal] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [saving, setSaving] = useState(false);
@@ -93,10 +96,10 @@ export function Afisha() {
     return view.films
       .map((f) => ({
         ...f,
-        shows: f.shows.filter((s) => dayOf(s.at) === current && Date.parse(s.at) > now - 15 * 60_000 && (!cinema || s.cinema === cinema) && (!original || s.original))
+        shows: f.shows.filter((s) => dayOf(s.at) === current && Date.parse(s.at) > now - 15 * 60_000 && (!chain || s.chain === chain) && (!place || s.cinema === place) && (!original || s.original))
       }))
       .filter((f) => f.shows.length);
-  }, [view, current, cinema, original, now]);
+  }, [view, current, chain, place, original, now]);
 
   const add = useCallback(
     async (p: Picked) => {
@@ -195,21 +198,44 @@ export function Afisha() {
         </nav>
       ) : null}
 
-      <div data-no-swipe="" className="-mx-1 flex flex-wrap gap-1.5 px-1">
-        {[{ id: null, name: t('allCinemas') }, ...view.cinemas].map((c) => (
+      <div data-no-swipe="" className="-mx-1 flex flex-wrap items-center gap-1.5 px-1">
+        {([null, 'arena', 'blue'] as const).map((c) => (
           <button
-            key={c.id ?? 'all'}
+            key={c ?? 'all'}
             type="button"
-            aria-pressed={cinema === c.id}
+            aria-pressed={chain === c}
             onClick={() => {
-              setCinema(c.id);
+              setChain(c);
+              setPlace(null);
               setPicked(null);
             }}
-            className={`ps-press ${CHIP} !px-3 !py-1.5 text-sm ${cinema === c.id ? 'bg-ink text-surface' : 'bg-sunk text-ink hover:bg-rule-soft'}`}
+            className={`ps-press ${CHIP} !px-3 !py-1.5 text-sm ${chain === c ? 'bg-ink text-surface' : 'bg-sunk text-ink hover:bg-rule-soft'}`}
           >
-            {c.name.toLowerCase()}
+            {c === null ? t('allCinemas') : c === 'arena' ? 'arena sihlcity' : 'blue cinema'}
           </button>
         ))}
+        {/* Залы blue — одним списком, а не четырьмя кинотеатрами. */}
+        {chain === 'blue' ? (
+          <select
+            value={place ?? ''}
+            aria-label={t('placeLabel')}
+            onChange={(e) => {
+              setPlace(e.target.value || null);
+              setPicked(null);
+            }}
+            className={`${CHIP} cursor-pointer appearance-none !py-1.5 bg-sunk pr-6 text-[1rem] text-ink sm:text-sm`}
+            style={{ backgroundImage: 'linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%)', backgroundPosition: 'right 10px center, right 6px center', backgroundSize: '4px 4px', backgroundRepeat: 'no-repeat' }}
+          >
+            <option value="">{t('allPlaces')}</option>
+            {view.cinemas
+              .filter((c) => c.chain === 'blue')
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name.toLowerCase()}
+                </option>
+              ))}
+          </select>
+        ) : null}
         <button
           type="button"
           aria-pressed={original}
@@ -226,24 +252,33 @@ export function Afisha() {
         <ul className="grid gap-3 lg:grid-cols-2">
           {films.map((line) => {
             const src = posterUrl(line.poster, 'w154');
+            // Сеансы — по сети: arena и blue; зал blue подписан у времени.
             const byCinema = new Map<string, AfishaShow[]>();
-            for (const s of line.shows) byCinema.set(s.cinemaName, [...(byCinema.get(s.cinemaName) ?? []), s]);
+            for (const s of line.shows) {
+              const label = s.chain === 'blue' ? 'blue cinema' : s.cinemaName;
+              byCinema.set(label, [...(byCinema.get(label) ?? []), s]);
+            }
             const wanted = wants[line.key] ?? line.mine.want;
             const mine = picked?.line.key === line.key ? picked : null;
             return (
               <li key={line.key} className="block-card flex flex-col gap-3 p-3 sm:p-4">
-                <div className="flex gap-3">
-                  {src ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={src} alt="" loading="lazy" decoding="async" className="h-28 w-[4.7rem] shrink-0 rounded-[6px] bg-sunk object-cover" />
-                  ) : (
-                    <span aria-hidden="true" className="flex h-28 w-[4.7rem] shrink-0 items-end overflow-hidden rounded-[6px] bg-ink p-1.5 text-[0.625rem] font-bold lowercase leading-tight text-surface">
-                      {line.title}
-                    </span>
-                  )}
+                <div className="flex gap-3 sm:gap-4">
+                  {/* Постер и название — окно фильма со всей инфой. */}
+                  <TitleOpener id={line.id} tmdb={line.tmdb} preview={{ name: line.title, poster: line.poster }} className="shrink-0">
+                    {src ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={src} alt="" loading="lazy" decoding="async" className="h-40 w-[6.7rem] rounded-[8px] bg-sunk object-cover sm:h-44 sm:w-[7.35rem]" />
+                    ) : (
+                      <span aria-hidden="true" className="flex h-40 w-[6.7rem] items-end overflow-hidden rounded-[8px] bg-ink p-2 text-xs font-bold lowercase leading-tight text-surface sm:h-44 sm:w-[7.35rem]">
+                        {line.title}
+                      </span>
+                    )}
+                  </TitleOpener>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="font-semibold leading-tight">{line.title}</p>
-                    <p className="text-sm text-ink-muted">{[line.original, line.minutes ? tf('minutes', { n: line.minutes }) : null].filter(Boolean).join(' · ')}</p>
+                    <TitleOpener id={line.id} tmdb={line.tmdb} preview={{ name: line.title, poster: line.poster }}>
+                      <span className="block text-lg font-bold leading-tight">{line.title}</span>
+                      <span className="mt-0.5 block text-sm text-ink-muted">{[line.original, line.minutes ? tf('minutes', { n: line.minutes }) : null].filter(Boolean).join(' · ')}</span>
+                    </TitleOpener>
                     {line.reasons.length ? (
                       <ul className="mt-0.5 flex flex-wrap gap-1">
                         {line.reasons.map((r, k) => (
@@ -278,7 +313,9 @@ export function Afisha() {
                               className={`ps-press flex flex-col items-start rounded-[10px] px-2.5 py-1.5 text-left leading-tight ${on ? 'bg-ink text-surface' : 'bg-sunk text-ink hover:bg-rule-soft'}`}
                             >
                               <span className="text-base font-bold tabular-nums">{fmtClock.format(new Date(s.at))}</span>
-                              <span className={`text-[0.6875rem] ${on ? 'text-surface/70' : 'text-ink-muted'}`}>{[s.lang, s.extra].filter(Boolean).join(' · ')}</span>
+                              <span className={`text-[0.6875rem] ${on ? 'text-surface/70' : 'text-ink-muted'}`}>
+                                {[s.chain === 'blue' && !place ? s.cinemaName.toLowerCase() : null, s.lang, s.extra].filter(Boolean).join(' · ')}
+                              </span>
                             </button>
                           );
                         })}
@@ -291,7 +328,7 @@ export function Afisha() {
                   <div className="flex flex-wrap items-center gap-2 rounded-block bg-sunk p-2.5">
                     <p className="min-w-0 flex-1 text-sm">
                       <span className="font-semibold">{`${fmtDay.format(new Date(mine.show.at))}, ${fmtClock.format(new Date(mine.show.at))}`}</span>
-                      <span className="text-ink-muted">{` · ${mine.show.cinemaName.toLowerCase()}, ${mine.show.screen.toLowerCase()}`}</span>
+                      <span className="text-ink-muted">{` · ${mine.show.chain === 'blue' ? 'blue cinema' : mine.show.cinemaName.toLowerCase()}, ${mine.show.screen.toLowerCase()}`}</span>
                     </p>
                     <a href={mine.show.url} target="_blank" rel="noopener noreferrer" className={`${GHOST_LIGHT} !px-3 !py-1 text-xs`}>
                       {t('tickets')}

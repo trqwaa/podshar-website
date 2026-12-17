@@ -16,6 +16,18 @@ import {
   parseLetterboxd,
   type Parsed
 } from '@/lib/cinema/parse';
+import {
+  decodeText,
+  isTraktFile,
+  looksLikeKinopoisk,
+  looksLikeMalXml,
+  looksLikeShikimori,
+  looksLikeTrakt,
+  parseKinopoisk,
+  parseMalXml,
+  parseShikimori,
+  parseTrakt
+} from '@/lib/cinema/parse-more';
 import { readZip } from '@/lib/cinema/zip';
 import type { ImportHistory } from '@/lib/cinema/types';
 import { BUTTON, GHOST, GHOST_LIGHT } from './styles';
@@ -28,8 +40,26 @@ import { BUTTON, GHOST, GHOST_LIGHT } from './styles';
  * недотянутое останется и дотянется кнопкой.
  *
  * IMDb — CSV из «Your Ratings → Export» (или Watchlist). Letterboxd — ZIP из
- * «Settings → Data → Export your data» или один его CSV.
+ * «Settings → Data → Export your data» или один его CSV. С 17 декабря 2026 —
+ * ещё Кинопоиск (таблица оценок), Shikimori (JSON или XML), MyAnimeList
+ * (`.xml.gz`) и Trakt (ZIP или JSON): разбор — `parse-more.ts`. Что это за
+ * файл, решается по содержимому, а не по кнопке: окно одно.
  */
+
+/** Название площадки на экране. Кинопоиск — из каталога: у него есть русское имя. */
+export const SOURCE_NAMES: Record<string, string> = {
+  imdb: 'IMDb',
+  letterboxd: 'Letterboxd',
+  shikimori: 'Shikimori',
+  mal: 'MyAnimeList',
+  trakt: 'Trakt'
+};
+
+/** `.gz` (выгрузка MyAnimeList) — распаковать тем, что умеет сам браузер. */
+async function gunzip(file: File): Promise<ArrayBuffer> {
+  const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
 
 type Phase =
   | { kind: 'idle' }
@@ -69,12 +99,23 @@ export function Importer({
     setPhase({ kind: 'reading' });
     try {
       let parsed: Parsed | null = null;
-      if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
-        const files = await readZip(await file.arrayBuffer(), LETTERBOXD_FILES);
+      const name = file.name.toLowerCase();
+      if (/\.zip$/i.test(name) || file.type === 'application/zip') {
+        const data = await file.arrayBuffer();
+        const files = await readZip(data, LETTERBOXD_FILES);
         if (Object.keys(files).length) parsed = parseLetterboxd(files);
+        else {
+          // Не Letterboxd — значит Trakt: все его JSON.
+          const json = await readZip(data, isTraktFile);
+          if (Object.keys(json).length) parsed = parseTrakt(json);
+        }
       } else {
-        const text = await file.text();
+        const text = /\.gz$/i.test(name) ? decodeText(await gunzip(file)) : decodeText(await file.arrayBuffer());
         if (looksLikeImdb(text)) parsed = parseImdb(text);
+        else if (looksLikeShikimori(text)) parsed = parseShikimori(text);
+        else if (looksLikeTrakt(text)) parsed = parseTrakt({ [name]: text });
+        else if (looksLikeMalXml(text)) parsed = parseMalXml(text, /shiki/.test(name) ? 'shikimori' : 'mal');
+        else if (looksLikeKinopoisk(text)) parsed = parseKinopoisk(text);
         else if (looksLikeLetterboxd(text)) parsed = parseLetterboxd({ [letterboxdFileName(file.name, text)]: text });
       }
       setPhase(parsed && parsed.rows.length ? { kind: 'preview', parsed } : { kind: 'error', key: 'unknown' });
@@ -143,6 +184,7 @@ export function Importer({
     if (file && !working) void read(file);
   };
 
+  const sourceName = (source: string) => (source === 'kinopoisk' ? t('kinopoisk') : (SOURCE_NAMES[source] ?? source));
   const dateOf = (iso: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Zurich' }).format(new Date(iso));
 
   return (
@@ -166,7 +208,7 @@ export function Importer({
         <input
           ref={input}
           type="file"
-          accept=".csv,.zip,text/csv,application/zip"
+          accept=".csv,.zip,.json,.xml,.gz,.xls,.html,.htm,.txt,text/csv,application/zip,application/json,application/gzip"
           className="sr-only"
           tabIndex={-1}
           onChange={(e) => {
@@ -180,7 +222,7 @@ export function Importer({
           <div className="flex w-full flex-col items-center gap-3">
             <div className="text-sm">
               <p className="font-semibold">
-                {t('preview', { source: phase.parsed.source === 'imdb' ? 'IMDb' : 'Letterboxd', n: phase.parsed.rows.length })}
+                {t('preview', { source: sourceName(phase.parsed.source), n: phase.parsed.rows.length })}
               </p>
               <p className="text-ink-muted">
                 {t('previewRated', { n: phase.parsed.counts.rated })} · {t('previewWant', { n: phase.parsed.counts.want })}
@@ -220,9 +262,13 @@ export function Importer({
         </div>
       ) : null}
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Source name="IMDb" how={t('imdbHow')} />
         <Source name="Letterboxd" how={t('letterboxdHow')} />
+        <Source name={t('kinopoisk')} how={t('kinopoiskHow')} />
+        <Source name="Trakt" how={t('traktHow')} />
+        <Source name="Shikimori" how={t('shikimoriHow')} tag={t('anime')} />
+        <Source name="MyAnimeList" how={t('malHow')} tag={t('anime')} />
       </section>
 
       {history.length ? (
@@ -231,7 +277,7 @@ export function Importer({
           <ul className="flex flex-col divide-y divide-rule-soft rounded-block border-2 border-rule bg-surface">
             {history.map((h, k) => (
               <li key={k} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                <span>{t('historyLine', { source: h.source === 'imdb' ? 'IMDb' : 'Letterboxd', date: dateOf(h.at) })}</span>
+                <span>{t('historyLine', { source: sourceName(h.source), date: dateOf(h.at) })}</span>
                 <span className="text-ink-muted">{h.finished ? t('historySaved', { n: h.saved }) : t('unfinished')}</span>
               </li>
             ))}
@@ -241,10 +287,6 @@ export function Importer({
 
       <p className="text-sm text-ink-muted">{t('catalog', { n: catalog })}</p>
 
-      <section className="flex flex-col gap-1 rounded-block border-2 border-dashed border-rule px-4 py-3">
-        <h2 className="ps-label">{t('later')}</h2>
-        <p className="text-sm text-ink-muted">{t('laterList')}</p>
-      </section>
     </div>
   );
 }
@@ -253,10 +295,13 @@ function errorKey(error: unknown): 'signedOut' | 'invalid' | 'generic' {
   return error === 'signedOut' || error === 'invalid' ? error : 'generic';
 }
 
-function Source({ name, how }: { name: string; how: string }) {
+function Source({ name, how, tag }: { name: string; how: string; tag?: string }) {
   return (
     <div className="block-card flex flex-col gap-1.5 p-4">
-      <h2 className="text-base font-bold">{name}</h2>
+      <h2 className="flex items-center gap-2 text-base font-bold">
+        {name}
+        {tag ? <span className="rounded-full bg-sunk px-2 py-0.5 text-xs font-semibold lowercase text-ink-muted">{tag}</span> : null}
+      </h2>
       <p className="text-sm leading-snug text-ink-muted">{how}</p>
     </div>
   );

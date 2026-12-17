@@ -231,7 +231,7 @@ export async function searchCatalog(query: string, limit = 10): Promise<string[]
  * оценку не стирают.
  */
 export async function saveImportRows(userId: string, source: ImportSource, rows: ImportRow[]): Promise<{ saved: number }> {
-  const titleIds = source === 'imdb' ? await imdbTitles(rows) : await letterboxdTitles(rows);
+  const titleIds = source === 'imdb' ? await imdbTitles(rows) : source === 'letterboxd' ? await letterboxdTitles(rows) : await mixedTitles(rows, source);
 
   const values = rows.flatMap((row, k) => {
     const titleId = titleIds[k];
@@ -314,7 +314,50 @@ async function imdbTitles(rows: ImportRow[]): Promise<(string | null)[]> {
   return rows.map((r) => (r.imdbId ? (all.get(r.imdbId) ?? null) : null));
 }
 
-async function letterboxdTitles(rows: ImportRow[]): Promise<(string | null)[]> {
+/**
+ * Кинопоиск, Shikimori, MyAnimeList, Trakt: у строки бывает номер IMDb
+ * (Trakt, иногда Кинопоиск), номер TMDB (Trakt) или только название с годом.
+ * Каждой — свой путь, ответ — в исходном порядке. С номером TMDB тайтл
+ * заводится сразу с ним: «дотянуть» не ищет по названию.
+ */
+async function mixedTitles(rows: ImportRow[], source: ImportSource): Promise<(string | null)[]> {
+  const out: (string | null)[] = rows.map(() => null);
+  const byImdb = rows.flatMap((r, k) => (r.imdbId ? [k] : []));
+  const byTmdb = rows.flatMap((r, k) => (!r.imdbId && r.tmdb ? [k] : []));
+  const byName = rows.flatMap((r, k) => (!r.imdbId && !r.tmdb ? [k] : []));
+
+  if (byImdb.length) {
+    const ids = await imdbTitles(byImdb.map((k) => rows[k]));
+    byImdb.forEach((k, i) => (out[k] = ids[i]));
+  }
+  if (byTmdb.length) {
+    const refs = byTmdb.map((k) => ({ k, kind: rows[k].tmdb?.[0] === 't' ? 'tv' : 'movie', id: Number(rows[k].tmdb?.slice(1)) }));
+    const find = () => prisma.cinemaTitle.findMany({ where: { OR: refs.map((r) => ({ tmdbKind: r.kind, tmdbId: r.id })) }, select: { id: true, tmdbKind: true, tmdbId: true } });
+    let known = await find();
+    const have = new Set(known.map((t) => `${t.tmdbKind}:${t.tmdbId}`));
+    const fresh = refs.filter((r) => !have.has(`${r.kind}:${r.id}`));
+    if (fresh.length) {
+      await prisma.cinemaTitle.createMany({
+        data: [...new Map(fresh.map((r) => [`${r.kind}:${r.id}`, r])).values()].map((r) => {
+          const row = rows[r.k];
+          return { ...EMPTY, tmdbKind: r.kind, tmdbId: r.id, kind: row.kind, title: row.title, year: row.year ?? null, matchKey: matchKeyOf(row.title, row.year), source };
+        }),
+        skipDuplicates: true
+      });
+      known = await find();
+    }
+    const map = new Map(known.map((t) => [`${t.tmdbKind}:${t.tmdbId}`, t.id]));
+    for (const r of refs) out[r.k] = map.get(`${r.kind}:${r.id}`) ?? null;
+  }
+  if (byName.length) {
+    const ids = await letterboxdTitles(byName.map((k) => rows[k]), source);
+    byName.forEach((k, i) => (out[k] = ids[i]));
+  }
+  return out;
+}
+
+/** По названию с годом (и ссылке Letterboxd, если есть) — Letterboxd и все, у кого номеров нет. */
+async function letterboxdTitles(rows: ImportRow[], source: ImportSource = 'letterboxd'): Promise<(string | null)[]> {
   const uris = [...new Set(rows.map((r) => r.letterboxdUri).filter((u): u is string => Boolean(u)))];
   const keys = [...new Set(rows.map((r) => matchKeyOf(r.title, r.year)))];
   const [byUri, byKey] = await Promise.all([
@@ -348,11 +391,13 @@ async function letterboxdTitles(rows: ImportRow[]): Promise<(string | null)[]> {
       data: {
         ...EMPTY,
         letterboxdUri: row.letterboxdUri ?? null,
-        kind: 'movie',
+        kind: row.kind,
         title: row.title,
+        originalTitle: row.originalTitle ?? null,
         year: row.year ?? null,
         matchKey: key,
-        source: 'letterboxd'
+        genres: row.genres ?? [],
+        source
       },
       select: { id: true }
     });
@@ -439,7 +484,9 @@ export async function enrichFor(userId: string, limit = ENRICH_BATCH): Promise<{
           ? { kind: t.tmdbKind as 'movie' | 'tv', id: t.tmdbId }
           : t.imdbId
             ? await findByImdb(t.imdbId, isSeriesKind(t.kind))
-            : await searchByTitle(t.title, t.year, isSeriesKind(t.kind));
+            : // Вид бывает неизвестен (Shikimori не говорит, фильм это или сериал):
+              // не нашли как одно — ищем как другое.
+              ((await searchByTitle(t.title, t.year, isSeriesKind(t.kind))) ?? (await searchByTitle(t.title, t.year, !isSeriesKind(t.kind))));
       const d = ref ? await details(ref) : null;
       if (!d) {
         await prisma.cinemaTitle.update({ where: { id: t.id }, data: { enrichedAt: new Date(), tmdbMissing: true } });

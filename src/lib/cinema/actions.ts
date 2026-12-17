@@ -26,9 +26,9 @@ import {
 } from './catalog';
 import { KINDS, GENRES } from './genres';
 import { askCriticFor } from './critic';
-import { IMPORT_BATCH } from './parse';
-import { FEED_SIZE, afishaFor, feedFor, findLinesFor, rateStateFor } from './views';
-import type { AfishaView, Card, FoundLine, RateState } from './types';
+import { IMPORT_BATCH, IMPORT_SOURCES } from './parse';
+import { FEED_SIZE, afishaFor, feedFor, findLinesFor, rateStateFor, titleInfoFor } from './views';
+import type { AfishaView, Card, FoundLine, RateState, TitleInfo } from './types';
 import { CINEMAS, isCinemaId, refreshStale, showingOf, type CinemaId } from './afisha';
 import { putEventExtra } from '@/lib/calendar/extras';
 
@@ -160,6 +160,7 @@ export async function editMark(input: unknown): Promise<{ error?: string; ok?: b
 const Row = z.object({
   imdbId: z.string().regex(/^tt\d{5,10}$/).optional(),
   letterboxdUri: z.string().regex(/^https:\/\/boxd\.it\/[A-Za-z0-9]+$/).optional(),
+  tmdb: z.string().regex(/^[mt]\d{1,9}$/).optional(),
   title: z.string().trim().min(1).max(300),
   originalTitle: z.string().trim().max(300).optional(),
   year: z.number().int().min(1870).max(2100).optional(),
@@ -176,7 +177,8 @@ const Row = z.object({
   imdbVotes: z.number().int().min(0).optional()
 });
 
-const Begin = z.object({ source: z.enum(['imdb', 'letterboxd']), rows: z.number().int().min(0).max(100_000) });
+const Source = z.enum(IMPORT_SOURCES);
+const Begin = z.object({ source: Source, rows: z.number().int().min(0).max(100_000) });
 
 export async function importBegin(input: unknown): Promise<{ error?: string; id?: string }> {
   const userId = await me();
@@ -187,7 +189,7 @@ export async function importBegin(input: unknown): Promise<{ error?: string; id?
   return { id };
 }
 
-const Chunk = z.object({ source: z.enum(['imdb', 'letterboxd']), rows: z.array(Row).max(IMPORT_BATCH) });
+const Chunk = z.object({ source: Source, rows: z.array(Row).max(IMPORT_BATCH) });
 
 export async function importChunk(input: unknown): Promise<{ error?: string; saved?: number }> {
   const userId = await me();
@@ -408,7 +410,8 @@ export async function afishaToCalendar(input: unknown): Promise<{ error?: string
   const created = await prisma.calendarEvent.create({
     data: {
       title: f.title,
-      location: `${src.name}, ${show.screen}`.slice(0, 120),
+      // У blue зал и так зовётся по кинотеатру («Abaton 4»): «blue Cinema, Abaton 4».
+      location: (src.kind === 'blue' ? `blue Cinema, ${show.screen}` : `${src.name}, ${show.screen}`).slice(0, 120),
       description: [[show.lang, show.extra].filter(Boolean).join(' · '), show.url].join('\n').slice(0, 1000),
       startsAt,
       endsAt,
@@ -420,4 +423,18 @@ export async function afishaToCalendar(input: unknown): Promise<{ error?: string
   await putEventExtra(created.id, { station: src.stop, icon: 'cinema' }, startsAt);
   revalidatePath('/calendar');
   return { ok: true, day };
+}
+
+// ─── Окно фильма ────────────────────────────────────────────────────────────
+
+const InfoIn = z.object({ id: Id.optional(), tmdb: z.string().regex(/^[mt]\d{1,9}$/).optional(), locale: LocaleIn }).refine((v) => v.id || v.tmdb);
+
+/** Всё про тайтл — для окна фильма. Нет в каталоге — TMDB по нажатию, без записи. */
+export async function titleInfo(input: unknown): Promise<{ error?: string; info?: TitleInfo }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = InfoIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const info = await titleInfoFor(userId, parsed.data, parsed.data.locale);
+  return info ? { info } : { error: 'gone' };
 }

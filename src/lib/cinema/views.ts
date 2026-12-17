@@ -7,9 +7,9 @@ import { catalogNow, cinemaMembers, marksNow, searchCatalog, seasonCounts, type 
 import { recommend, type Mark, type RecommendInput, type Suggestion } from './engine';
 import { isSeriesKind, typeOf, type TitleType } from './genres';
 import { tasteStats } from './taste';
-import type { AfishaLine, AfishaReason, AfishaShow, AfishaView, Card, CardReason, FoundLine, ImportHistory, ProfileView, RateState, TitleLine } from './types';
+import type { AfishaLine, AfishaReason, AfishaShow, AfishaView, TitleInfo, Card, CardReason, FoundLine, ImportHistory, ProfileView, RateState, TitleLine } from './types';
 import { CINEMAS, CINEMA_IDS, afishaSnapshots, type AfishaFilm } from './afisha';
-import { refKey, searchMany, tmdbConfigured } from './tmdb';
+import { details, refKey, searchMany, tmdbConfigured } from './tmdb';
 
 /**
  * Кино для страницы и для мопса: карточки ленты, профиль, история импорта.
@@ -395,7 +395,7 @@ export async function afishaFor(userId: string, locale: Locale): Promise<AfishaV
     for (const film of snap.films) {
       const k = film.tmdb ?? `t:${norm(film.original ?? film.title)}`;
       const g = groups.get(k) ?? { film, shows: [] };
-      g.shows.push(...film.shows.map((s) => ({ ...s, cinema: snap.id, cinemaName: name, film: film.key })));
+      g.shows.push(...film.shows.map((s) => ({ ...s, cinema: snap.id, cinemaName: name, chain: CINEMAS[snap.id]?.kind ?? 'blue', film: film.key })));
       // Постер и рейтинг — у кого нашлись.
       if (!g.film.poster && film.poster) g.film = { ...g.film, poster: film.poster, rating: film.rating };
       groups.set(k, g);
@@ -461,8 +461,91 @@ export async function afishaFor(userId: string, locale: Locale): Promise<AfishaV
   const fetched = cinemas.map((c) => c.fetchedAt).sort()[0] ?? null;
   return {
     films,
-    cinemas: CINEMA_IDS.map((id) => ({ id, name: CINEMAS[id].name, site: CINEMAS[id].site })),
+    cinemas: CINEMA_IDS.map((id) => ({ id, name: CINEMAS[id].name, site: CINEMAS[id].site, chain: CINEMAS[id].kind })),
     fetchedAt: fetched,
     stale
+  };
+}
+
+// ─── Окно фильма ────────────────────────────────────────────────────────────
+
+/**
+ * Всё про тайтл для окна фильма. Из каталога — по id или по TMDB-ссылке, если
+ * такой уже заведён; иначе — TMDB по нажатию (`details`), без записи в
+ * каталог: открыть фильм из афиши ещё не значит его «подшарить».
+ */
+export async function titleInfoFor(userId: string, ask: { id?: string; tmdb?: string }, locale: Locale): Promise<TitleInfo | null> {
+  if (!authConfigured()) return null;
+  const ref = ask.tmdb ? { kind: (ask.tmdb[0] === 'm' ? 'movie' : 'tv') as 'movie' | 'tv', id: Number(ask.tmdb.slice(1)) } : null;
+  const row = await prisma.cinemaTitle.findFirst({
+    where: ask.id ? { id: ask.id } : ref ? { tmdbKind: ref.kind, tmdbId: ref.id } : { id: '' },
+    select: { ...CARD, writers: true, imdbId: true, tmdbKind: true, tmdbId: true }
+  });
+
+  if (row) {
+    const [marks, members] = await Promise.all([
+      prisma.cinemaMark.findMany({ where: { titleId: row.id }, select: { userId: true, rating: true, watched: true, want: true } }),
+      cinemaMembers()
+    ]);
+    const names = shortNames(members);
+    const mine = marks.find((m) => m.userId === userId);
+    const name = localName(row, locale);
+    return {
+      id: row.id,
+      tmdb: row.tmdbKind && row.tmdbId ? refKey({ kind: row.tmdbKind as 'movie' | 'tv', id: row.tmdbId }) : null,
+      name,
+      original: row.originalTitle && row.originalTitle !== name ? row.originalTitle : row.title !== name ? row.title : null,
+      year: row.year,
+      type: typeOf(row),
+      series: isSeriesKind(row.kind),
+      genres: row.genres,
+      runtime: row.runtime,
+      seasons: row.seasons,
+      directors: row.directors,
+      writers: row.writers.slice(0, 3),
+      cast: row.cast.slice(0, 8),
+      countries: row.countries,
+      overview: localOverview(row.overviews, locale),
+      poster: row.posterPath,
+      backdrop: row.backdropPath,
+      trailer: row.trailers[0] ?? null,
+      imdbId: row.imdbId,
+      imdb: row.imdbRating && row.imdbVotes ? { rating: row.imdbRating, votes: row.imdbVotes } : null,
+      tmdbRating: row.tmdbRating,
+      podshar: podsharOf(row.id, marks.map((m) => ({ ...m, titleId: row.id, reaction: null, reactedAt: null, shownAt: null, shows: 0 })), names),
+      wants: marks.filter((m) => m.userId !== userId && m.want).map((m) => names.get(m.userId) ?? '?'),
+      mine: { rating: mine?.rating ?? null, watched: Boolean(mine?.watched), want: Boolean(mine?.want) }
+    };
+  }
+
+  if (!ref || !tmdbConfigured()) return null;
+  const d = await details(ref).catch(() => null);
+  if (!d) return null;
+  const name = (d.names as Local)[locale] ?? d.names.en ?? d.title;
+  return {
+    id: null,
+    tmdb: refKey(ref),
+    name,
+    original: d.originalTitle && d.originalTitle !== name ? d.originalTitle : null,
+    year: d.year,
+    type: typeOf({ kind: d.kind, genres: d.genres, language: d.language, countries: d.countries }),
+    series: isSeriesKind(d.kind),
+    genres: d.genres,
+    runtime: d.runtime,
+    seasons: d.seasons,
+    directors: d.directors,
+    writers: d.writers.slice(0, 3),
+    cast: d.cast.slice(0, 8),
+    countries: d.countries,
+    overview: (d.overviews as Local)[locale] ?? d.overviews.en ?? null,
+    poster: d.posterPath,
+    backdrop: d.backdropPath,
+    trailer: d.trailers[0] ?? null,
+    imdbId: d.imdbId,
+    imdb: null,
+    tmdbRating: d.rating,
+    podshar: { avg: null, votes: [] },
+    wants: [],
+    mine: { rating: null, watched: false, want: false }
   };
 }

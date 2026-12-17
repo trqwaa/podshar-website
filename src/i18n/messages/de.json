@@ -2126,7 +2126,7 @@
       "pick": "datei wählen",
       "drop": "oder hierher ziehen",
       "reading": "lese die datei",
-      "unknown": "weiss nicht, was das ist. gebraucht wird eine CSV aus IMDb oder ein ZIP aus Letterboxd",
+      "unknown": "keine ahnung, was das ist. IMDb, Letterboxd, Kinopoisk, Shikimori, MyAnimeList und Trakt gehen — siehe karten unten",
       "broken": "die datei liess sich nicht öffnen",
       "preview": "{source}: {n, plural, one {# titel} other {# titel}}",
       "previewRated": "bewertet: {n}",
@@ -2147,14 +2147,18 @@
       "historySaved": "{n, plural, one {# titel} other {# titel}}",
       "unfinished": "nicht fertig geworden",
       "catalog": "{n, plural, one {# titel} other {# titel}} im gemeinsamen katalog",
-      "later": "später",
-      "laterList": "kinopoisk · shikimori und myanimelist für anime · trakt",
       "privacy": "die datei wird in deinem browser gelesen — zur seite gehen nur titel, jahre und bewertungen",
       "errors": {
         "signedOut": "die sitzung ist abgelaufen — melde dich neu an",
         "invalid": "in den zeilen stimmt etwas nicht",
         "generic": "nicht gespeichert. versuch es nochmal"
-      }
+      },
+      "kinopoisk": "Kinopoisk",
+      "anime": "anime",
+      "kinopoiskHow": "kinopoisk hat keinen export-knopf mehr: die alte «bewertungen nach Excel»-datei (.xls) oder ein CSV aus irgendeinem exporter geht — es braucht spalten für titel, jahr und deine bewertung",
+      "traktHow": "trakt.tv → Settings → Data → Export: du bekommst ein ZIP mit JSON — wirf es ganz rein oder eine einzelne ratings-, watched- oder watchlist-datei. IMDb- und TMDB-nummern sind drin, es passt genau",
+      "shikimoriHow": "shikimori → einstellungen → liste → export: anime als JSON oder XML. ob film oder serie, sagt es nicht — TMDB klärt das",
+      "malHow": "myanimelist.net → Profile → Export Lists → Export My Anime List: du bekommst eine .xml.gz — wirf sie so rein, ich entpacke sie"
     },
     "lead": "unser eigenes imdb für drei: bewertungen, feed und wer was gesehen hat",
     "critic": {
@@ -2218,7 +2222,32 @@
         "failed": "hat nicht geklappt — versuch’s nochmal",
         "signedOut": "sitzung abgelaufen — melde dich neu an",
         "invalid": "irgendwas stimmt nicht"
-      }
+      },
+      "placeLabel": "blue Cinema Standort",
+      "allPlaces": "alle säle"
+    },
+    "titleInfo": {
+      "close": "Filmfenster schliessen",
+      "open": "«{name}» öffnen",
+      "loading": "moment…",
+      "failed": "nicht geladen",
+      "podshar": "podshar",
+      "nobody": "von uns noch keiner",
+      "votes": "{n, plural, one {# stimme} other {# stimmen}}",
+      "mine": "deine bewertung — {n}",
+      "seen": "gesehen, ohne bewertung",
+      "notSeen": "noch nicht bewertet",
+      "wants": "{names} {n, plural, one {will} other {wollen}} ihn sehen",
+      "want": "merken",
+      "wanted": "gemerkt",
+      "rate": "bewerten",
+      "rerate": "neu bewerten",
+      "noOverview": "keine beschreibung — TMDB schweigt dazu",
+      "directed": "regie",
+      "created": "idee",
+      "written": "drehbuch",
+      "cast": "besetzung",
+      "trailer": "trailer ↗"
     }
   }
 }

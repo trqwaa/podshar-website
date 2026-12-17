@@ -2126,7 +2126,7 @@
       "pick": "choose a file",
       "drop": "or drag it here",
       "reading": "reading the file",
-      "unknown": "can't tell what this is. it needs a CSV from IMDb or a ZIP from Letterboxd",
+      "unknown": "no idea what that is. IMDb, Letterboxd, Kinopoisk, Shikimori, MyAnimeList and Trakt work — see the cards below",
       "broken": "the file wouldn't open",
       "preview": "{source}: {n, plural, one {# title} other {# titles}}",
       "previewRated": "rated: {n}",
@@ -2147,14 +2147,18 @@
       "historySaved": "{n, plural, one {# title} other {# titles}}",
       "unfinished": "didn't finish",
       "catalog": "{n, plural, one {# title} other {# titles}} in the shared catalogue",
-      "later": "later",
-      "laterList": "kinopoisk · shikimori and myanimelist for anime · trakt",
       "privacy": "the file is read in your browser — only titles, years and ratings reach the site",
       "errors": {
         "signedOut": "your session ran out — sign in again",
         "invalid": "something is off in the rows",
         "generic": "didn't save. try again"
-      }
+      },
+      "kinopoisk": "Kinopoisk",
+      "anime": "anime",
+      "kinopoiskHow": "kinopoisk no longer has an export button: the old «export ratings to Excel» file (.xls) or a CSV from any exporter works — it needs columns for the title, the year and your rating",
+      "traktHow": "trakt.tv → Settings → Data → Export: you get a ZIP of JSON — drop it whole or a single ratings, watched or watchlist file. it has IMDb and TMDB ids, so it matches exactly",
+      "shikimoriHow": "shikimori → settings → list → export: anime as JSON or XML. it doesn’t say whether it’s a film or a series — TMDB sorts that out",
+      "malHow": "myanimelist.net → Profile → Export Lists → Export My Anime List: you get an .xml.gz — drop it as is, i unpack it"
     },
     "lead": "our own imdb for three: ratings, a feed and who watched what",
     "critic": {
@@ -2218,7 +2222,32 @@
         "failed": "didn’t work — try again",
         "signedOut": "your session ran out — sign in again",
         "invalid": "something is off"
-      }
+      },
+      "placeLabel": "blue Cinema venue",
+      "allPlaces": "all venues"
+    },
+    "titleInfo": {
+      "close": "Close the film window",
+      "open": "Open «{name}»",
+      "loading": "one sec…",
+      "failed": "didn’t load",
+      "podshar": "podshar",
+      "nobody": "none of us yet",
+      "votes": "{n, plural, one {# vote} other {# votes}}",
+      "mine": "your rating — {n}",
+      "seen": "seen it, no rating",
+      "notSeen": "not rated yet",
+      "wants": "{names} {n, plural, one {wants} other {want}} to see it",
+      "want": "watch later",
+      "wanted": "on the list",
+      "rate": "rate",
+      "rerate": "re-rate",
+      "noOverview": "no synopsis — TMDB has nothing on it",
+      "directed": "director",
+      "created": "created by",
+      "written": "writers",
+      "cast": "cast",
+      "trailer": "trailer ↗"
     }
   }
 }

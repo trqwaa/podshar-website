@@ -117,6 +117,8 @@ export type FoundLine = {
 export type AfishaShow = {
   cinema: string;
   cinemaName: string;
+  /** Сеть: Arena или blue Cinema — на экране blue одна, а зал — подписью у времени. */
+  chain: 'arena' | 'blue';
   /** Ключ фильма у кинотеатра — по нему календарь находит сеанс в снимке. */
   film: string;
   at: string;
@@ -153,4 +155,37 @@ export type AfishaLine = {
   shows: AfishaShow[];
 };
 
-export type AfishaView = { films: AfishaLine[]; cinemas: { id: string; name: string; site: string }[]; fetchedAt: string | null; stale: boolean };
+export type AfishaView = { films: AfishaLine[]; cinemas: { id: string; name: string; site: string; chain: 'arena' | 'blue' }[]; fetchedAt: string | null; stale: boolean };
+
+/**
+ * Всё про тайтл для окна фильма: открывается по id каталога или по TMDB
+ * (фильм из афиши, которого в каталоге нет, — тогда TMDB спрашивается по
+ * нажатию и в каталог ничего не пишется).
+ */
+export type TitleInfo = {
+  id: string | null;
+  tmdb: string | null;
+  name: string;
+  original: string | null;
+  year: number | null;
+  type: TitleType;
+  series: boolean;
+  genres: string[];
+  runtime: number | null;
+  seasons: number | null;
+  directors: string[];
+  writers: string[];
+  cast: string[];
+  countries: string[];
+  overview: string | null;
+  poster: string | null;
+  backdrop: string | null;
+  trailer: string | null;
+  imdbId: string | null;
+  imdb: { rating: number; votes: number } | null;
+  tmdbRating: number | null;
+  podshar: { avg: number | null; votes: { name: string; rating: number }[] };
+  /** Кто из двух других хочет глянуть. */
+  wants: string[];
+  mine: { rating: number | null; watched: boolean; want: boolean };
+};

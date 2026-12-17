@@ -15,7 +15,11 @@ const EOCD = 0x06054b50;
 const CENTRAL = 0x02014b50;
 const LOCAL = 0x04034b50;
 
-export async function readZip(data: ArrayBuffer, wanted: readonly string[]): Promise<Record<string, string>> {
+/**
+ * `wanted` — список путей (Letterboxd) или условие на путь (Trakt: имена его
+ * JSON-файлов меняются от выгрузки к выгрузке, берём все `*.json`).
+ */
+export async function readZip(data: ArrayBuffer, wanted: readonly string[] | ((path: string) => boolean)): Promise<Record<string, string>> {
   const view = new DataView(data);
   const bytes = new Uint8Array(data);
 
@@ -56,8 +60,9 @@ export async function readZip(data: ArrayBuffer, wanted: readonly string[]): Pro
   return out;
 }
 
-function normalisePath(name: string, wanted: readonly string[]): string | null {
+function normalisePath(name: string, wanted: readonly string[] | ((path: string) => boolean)): string | null {
   const clean = name.replace(/\\/g, '/').toLowerCase();
+  if (typeof wanted === 'function') return wanted(clean) ? clean : null;
   if (wanted.includes(clean)) return clean;
   // Перепакованный архив: «letterboxd-user-2026/ratings.csv».
   const tail = clean.split('/').slice(1).join('/');

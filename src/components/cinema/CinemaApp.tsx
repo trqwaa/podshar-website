@@ -128,22 +128,18 @@ export function CinemaApp({
           style={{ scrollMarginTop: 'var(--cinema-top, 69px)' }}
         >
           {/* Вывеска кинотеатра: бархат, золото, лучи и бегущие лампочки
-              (`CinemaMarquee`), мопс-киношник — в золотом медальоне. */}
+              (`CinemaMarquee`). Мопса здесь нет (NellleT, 17 декабря): надпись
+              сама и есть вывеска — крупно, по центру. На неё же ложится
+              надпись с занавеса (`data-cinema-sign`). */}
           <div
-            className="relative flex items-center gap-3 overflow-hidden rounded-block border-2 border-curtain-gold/80 px-4 pb-5 pt-6 sm:gap-6 sm:px-8 sm:pb-6 sm:pt-7"
+            className="relative flex flex-col items-center overflow-hidden rounded-block border-2 border-curtain-gold/80 px-4 pb-6 pt-8 text-center sm:px-8 sm:pb-8 sm:pt-10"
             style={{ backgroundImage: 'linear-gradient(180deg, rgb(var(--curtain-deep)) 0%, rgb(var(--curtain-deep)) 55%, rgb(var(--curtain) / 0.85) 100%)' }}
           >
             <MarqueeDecor />
-            <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-[3px] border-curtain-gold bg-curtain-deep sm:h-24 sm:w-24">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/podshar-cinema.webp" alt="" width={96} height={96} className="h-full w-full object-cover" draggable={false} />
-            </span>
-            <div className="relative flex min-w-0 flex-1 flex-col items-center">
-              <h1 aria-label={t('title')} className="w-full max-w-md">
-                <CinemaLockup title={t('title')} />
-              </h1>
-              <p className="mt-2 text-center text-sm text-curtain-gold/75">{t('lead')}</p>
-            </div>
+            <h1 aria-label={t('title')} className="relative">
+              <CinemaLockup title={t('title')} sign />
+            </h1>
+            <p className="relative mt-3 max-w-md text-sm text-curtain-gold/75 sm:text-[0.9375rem]">{t('lead')}</p>
           </div>
         </header>
 

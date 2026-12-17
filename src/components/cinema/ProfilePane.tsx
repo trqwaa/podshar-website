@@ -11,6 +11,7 @@ import { criticLines, criticOf } from '@/lib/cinema/critic';
 import { modelConfigured } from '@/lib/assistant/model';
 import { tmdbConfigured } from '@/lib/cinema/tmdb';
 import { FindAndRate, RateButton } from './RateControls';
+import { TitleOpener } from './TitleDialog';
 import { TAB } from './styles';
 
 /**
@@ -101,10 +102,16 @@ export async function ProfilePane({
             const current = view.favourites[slot];
             return (
               <div key={slot} className="block-card flex items-center gap-3 p-3">
-                <Thumb line={current} big />
+                {current ? (
+                  <TitleOpener id={current.id} preview={{ name: current.name, year: current.year, poster: current.poster }} className="shrink-0">
+                    <Thumb line={current} size="lg" />
+                  </TitleOpener>
+                ) : (
+                  <Thumb line={current} size="lg" />
+                )}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="ps-label">{t(slot === 'movie' ? 'profile.favMovie' : 'profile.favSeries')}</p>
-                  <p className="truncate font-semibold">{current ? current.name : <span className="text-ink-faint">{t('profile.favEmpty')}</span>}</p>
+                  <p className="line-clamp-2 font-semibold leading-tight">{current ? current.name : <span className="text-ink-faint">{t('profile.favEmpty')}</span>}</p>
                   {current?.year ? <p className="text-sm text-ink-muted">{current.year}</p> : null}
                   {mine ? <FavouritePicker slot={slot} current={current} choices={view.choices[slot]} /> : null}
                 </div>
@@ -129,10 +136,10 @@ export async function ProfilePane({
           action={
             mine
               ? (line) => (
-                  <div className="flex shrink-0 flex-col items-stretch gap-1">
+                  <>
                     <RateButton id={line.id} preview={preview(line)} />
                     <Unwant id={line.id} />
-                  </div>
+                  </>
                 )
               : undefined
           }
@@ -193,9 +200,11 @@ export async function ProfilePane({
   );
 }
 
-function Thumb({ line, big = false }: { line: TitleLine | null; big?: boolean }) {
-  const size = big ? 'h-24 w-16' : 'h-[4.5rem] w-12';
-  const src = posterUrl(line?.poster, big ? 'w185' : 'w154');
+function Thumb({ line, size: scale = 'md' }: { line: TitleLine | null; size?: 'md' | 'lg' }) {
+  // Крупнее, чем было (NellleT, 17 декабря): постер читается, а название помещается.
+  const big = scale === 'lg';
+  const size = big ? 'h-32 w-[5.35rem]' : 'h-[6.6rem] w-[4.4rem]';
+  const src = posterUrl(line?.poster, big ? 'w342' : 'w185');
   if (!line) return <span aria-hidden="true" className={`${size} shrink-0 rounded-[6px] border-2 border-dashed border-rule`} />;
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
@@ -285,24 +294,29 @@ function Shelf({
   return (
     <section className="flex flex-col gap-2">
       {title ? <h2 className="ps-label">{title}</h2> : null}
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {lines.map((line) => (
-          <li key={line.id} className="flex items-center gap-3 rounded-block bg-surface p-2 pr-3">
-            <Thumb line={line} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{line.name}</p>
-              <p className="truncate text-sm text-ink-muted">
-                {[
-                  line.year,
-                  rating && line.rating !== null ? rating(line.rating) : null,
-                  seasons && line.seasons ? seasons(line.seasons) : null,
-                  line.podshar !== null ? podshar(line.podshar) : null
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
+          <li key={line.id} className="flex gap-3 rounded-block bg-surface p-2.5">
+            {/* Нажатие на постер или название — окно фильма со всей инфой. */}
+            <TitleOpener id={line.id} preview={{ name: line.name, year: line.year, poster: line.poster }} className="shrink-0">
+              <Thumb line={line} />
+            </TitleOpener>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <TitleOpener id={line.id} preview={{ name: line.name, year: line.year, poster: line.poster }}>
+                <p className="line-clamp-2 font-semibold leading-tight">{line.name}</p>
+                <p className="mt-0.5 text-sm leading-snug text-ink-muted">
+                  {[
+                    line.year,
+                    rating && line.rating !== null ? rating(line.rating) : null,
+                    seasons && line.seasons ? seasons(line.seasons) : null,
+                    line.podshar !== null ? podshar(line.podshar) : null
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </TitleOpener>
+              {action ? <div className="mt-auto flex flex-wrap gap-1.5 pt-1">{action(line)}</div> : null}
             </div>
-            {action ? action(line) : null}
           </li>
         ))}
       </ul>
@@ -347,12 +361,16 @@ async function Critic({ memberId, name, mine, locale }: { memberId: string; name
             <ul className="grid gap-2 lg:grid-cols-2">
               {picks.map((p) => (
                 <li key={p.id} className="flex gap-3 rounded-block bg-sunk p-2.5">
-                  <CriticThumb poster={p.poster} name={p.name} />
+                  <TitleOpener id={p.id} preview={{ name: p.name, year: p.year, poster: p.poster }} className="shrink-0">
+                    <CriticThumb poster={p.poster} name={p.name} />
+                  </TitleOpener>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <p className="font-semibold leading-tight">
-                      {p.name}
-                      {p.year ? <span className="ml-1.5 font-normal text-ink-muted">{p.year}</span> : null}
-                    </p>
+                    <TitleOpener id={p.id} preview={{ name: p.name, year: p.year, poster: p.poster }}>
+                      <span className="font-semibold leading-tight">
+                        {p.name}
+                        {p.year ? <span className="ml-1.5 font-normal text-ink-muted">{p.year}</span> : null}
+                      </span>
+                    </TitleOpener>
                     <p className="text-sm leading-snug text-ink-muted">{p.hook}</p>
                     {mine ? (
                       <div className="mt-auto flex flex-wrap gap-1.5 pt-1">
@@ -393,9 +411,9 @@ function CriticThumb({ poster, name }: { poster: string | null; name: string }) 
   const src = posterUrl(poster, 'w154');
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" loading="lazy" decoding="async" className="h-24 w-16 shrink-0 rounded-[6px] bg-surface object-cover" />
+    <img src={src} alt="" loading="lazy" decoding="async" className="h-28 w-[4.7rem] shrink-0 rounded-[6px] bg-surface object-cover" />
   ) : (
-    <span aria-hidden="true" className="flex h-24 w-16 shrink-0 items-end rounded-[6px] bg-ink p-1.5 text-[0.5625rem] font-bold lowercase leading-tight text-surface">
+    <span aria-hidden="true" className="flex h-28 w-[4.7rem] shrink-0 items-end rounded-[6px] bg-ink p-1.5 text-[0.5625rem] font-bold lowercase leading-tight text-surface">
       {name}
     </span>
   );

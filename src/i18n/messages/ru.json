@@ -2126,7 +2126,7 @@
       "pick": "выбрать файл",
       "drop": "или перетащи сюда",
       "reading": "читаю файл",
-      "unknown": "не понял, что это. нужен CSV из IMDb или ZIP из Letterboxd",
+      "unknown": "не понял, что это. подойдут IMDb, Letterboxd, Кинопоиск, Shikimori, MyAnimeList и Trakt — см. карточки ниже",
       "broken": "файл не открылся",
       "preview": "{source}: {n, plural, one {# тайтл} few {# тайтла} many {# тайтлов} other {# тайтла}}",
       "previewRated": "с оценкой: {n}",
@@ -2147,14 +2147,18 @@
       "historySaved": "{n, plural, one {# тайтл} few {# тайтла} many {# тайтлов} other {# тайтла}}",
       "unfinished": "не дошёл до конца",
       "catalog": "в общем каталоге {n, plural, one {# тайтл} few {# тайтла} many {# тайтлов} other {# тайтла}}",
-      "later": "потом",
-      "laterList": "кинопоиск · shikimori и myanimelist для аниме · trakt",
       "privacy": "файл разбирается у тебя в браузере — на сайт уходят только названия, годы и оценки",
       "errors": {
         "signedOut": "сессия кончилась — войди заново",
         "invalid": "в строках что-то не то",
         "generic": "не сохранилось. попробуй ещё раз"
-      }
+      },
+      "kinopoisk": "Кинопоиск",
+      "anime": "аниме",
+      "kinopoiskHow": "своей кнопки выгрузки у кинопоиска больше нет: подойдёт старый «экспорт оценок в Excel» (.xls) или CSV из любого экспортёра — нужны колонки с названием, годом и твоей оценкой",
+      "traktHow": "trakt.tv → Settings → Data → Export: придёт ZIP с JSON — кидай целиком или один файл ratings, watched или watchlist. номера IMDb и TMDB там есть, склеится точно",
+      "shikimoriHow": "shikimori → настройки → список → экспорт: аниме в JSON или XML. фильм это или сериал, он не говорит — TMDB разберётся",
+      "malHow": "myanimelist.net → Profile → Export Lists → Export My Anime List: придёт .xml.gz — кидай как есть, распакую сам"
     },
     "lead": "свой imdb на троих: оценки, лента и кто что смотрел",
     "critic": {
@@ -2218,7 +2222,32 @@
         "failed": "не вышло — попробуй ещё раз",
         "signedOut": "сессия кончилась — войди заново",
         "invalid": "что-то не то"
-      }
+      },
+      "placeLabel": "Кинотеатр blue Cinema",
+      "allPlaces": "все залы"
+    },
+    "titleInfo": {
+      "close": "Закрыть окно фильма",
+      "open": "Открыть «{name}»",
+      "loading": "секунду…",
+      "failed": "не загрузилось",
+      "podshar": "подшар",
+      "nobody": "из своих никто",
+      "votes": "{n, plural, one {# голос} few {# голоса} many {# голосов} other {# голоса}}",
+      "mine": "твоя оценка — {n}",
+      "seen": "смотрел, без оценки",
+      "notSeen": "ещё не оценивал",
+      "wants": "{names} {n, plural, one {хочет} few {хотят} many {хотят} other {хотят}} глянуть",
+      "want": "хочу глянуть",
+      "wanted": "в «хочу»",
+      "rate": "оценить",
+      "rerate": "переоценить",
+      "noOverview": "описания нет — TMDB про него молчит",
+      "directed": "режиссёр",
+      "created": "авторы",
+      "written": "сценарий",
+      "cast": "в ролях",
+      "trailer": "трейлер ↗"
     }
   }
 }
