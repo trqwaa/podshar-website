@@ -196,6 +196,7 @@ export function HeadFront({
   stern = false,
   brood = false,
   mood = false,
+  mouthSlot,
   blinkClass
 }: {
   hood?: boolean;
@@ -211,6 +212,11 @@ export function HeadFront({
    * `…M`, их пишет кадр `RatingPug` по оценке, от отвращения до кайфа.
    */
   mood?: boolean;
+  /**
+   * Что у мопса во рту (у киношника — сигара): рисуется **под** линией рта и
+   * брылями, а не поверх морды, — как слой в фотошопе. Только с `mood`.
+   */
+  mouthSlot?: React.ReactNode;
   blinkClass?: string;
 }) {
   const hard = stern && !mood;
@@ -362,6 +368,7 @@ export function HeadFront({
         <path d="M-9.5 12C-9.5 7.5 9.5 7.5 9.5 12C9.5 16.6 4.6 18.6 0 18.6C-4.6 18.6-9.5 16.6-9.5 12Z" fill={C.ink} />
         <path d="M-5.4 11.2Q-3.2 13-5.2 15.2M5.4 11.2Q3.2 13 5.2 15.2" stroke={C.mask} strokeWidth={1.4} fill="none" strokeLinecap="round" />
         <path d="M-2.6 9.6Q0 8.8 2.6 9.6" stroke={C.white} strokeOpacity={0.25} strokeWidth={1} fill="none" strokeLinecap="round" />
+        {mood ? mouthSlot : null}
         {mood ? (
           <PartPath name="mouthM" stroke={C.skin} strokeOpacity={0.7} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         ) : (

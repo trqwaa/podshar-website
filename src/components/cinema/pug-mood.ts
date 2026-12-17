@@ -148,7 +148,7 @@ export function moodFrame(m: number, t: number, still: boolean): Frame {
 
   // Сигара — из правого угла рта, как на фото киношника: ходит вместе с уголком,
   // на отвращении обвисает, на кайфе задрана. Дымок с кончика всплывает и тает.
-  frame.set('cigarM', { transform: `translate(12.5 ${n2(f.yr - 0.6)}) rotate(${n2(-26 + f.cig + life * 1.2 * Math.sin(t * 1.3))})` });
+  frame.set('cigarM', { transform: `translate(11.5 ${n2(f.yr - 0.2)}) rotate(${n2(-26 + f.cig + life * 1.2 * Math.sin(t * 1.3))})` });
   for (const [k, phase] of [[1, 0], [2, 0.5]] as const) {
     const c = still ? 0.4 : frac(t / 3.2 + phase);
     frame.set(`smoke${k}`, {

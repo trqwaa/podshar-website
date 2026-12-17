@@ -32,7 +32,11 @@ import { trailerBroken } from '@/lib/cinema/actions';
  * на карточку (`paused`): плеер **снимается**, запомнив секунду, на экране —
  * кадр и наш знак паузы. Сняли паузу — новый плеер с той же секунды
  * (`start`): у свежего старта накладки нет, а у `playVideo` после паузы она
- * висела секундами.
+ * висела секундами. Та же накладка вылезает на каждом повторе ролика по кругу
+ * и на подгрузке — поэтому плеер прячется под кадр **на любом уходе из
+ * «играет»** и за секунду до конца ролика, а проявляется снова через
+ * `SETTLE_MS` после того, как видео опять пошло. Совсем убрать её нельзя:
+ * YouTube не даёт; можно только не показывать плеер, пока она на экране.
  *
  * `referrerPolicy` у плеера свой: страница отдаёт `same-origin`, а YouTube без
  * адреса сайта отказывается играть (ошибка 153). Уходит только домен.
@@ -58,6 +62,10 @@ export function Trailer({ titleId, keys, muted, paused, title }: { titleId: stri
   const key = keys[at];
   /** Секунда, на которой стоит видео: с неё новый плеер после паузы. */
   const second = useRef(0);
+  const length = useRef(0);
+  const last = useRef<number | null>(null);
+  /** Сколько раз видео снова пошло (повтор, подгрузка): каждый раз — заново ждать `SETTLE_MS`. */
+  const [run, setRun] = useState(0);
   const [resumeAt, setResumeAt] = useState(0);
   const command = (func: string) => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), ORIGIN);
 
@@ -66,7 +74,7 @@ export function Trailer({ titleId, keys, muted, paused, title }: { titleId: stri
     if (!playing || paused) return;
     const timer = window.setTimeout(() => setSettled(true), SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [playing, paused, resumeAt]);
+  }, [playing, paused, resumeAt, run]);
 
   // Пауза — плеер снимается; сняли паузу — новый с той же секунды. Состояние —
   // следующей задачей, не внутри эффекта: так React не перерисовывает дважды.
@@ -103,10 +111,23 @@ export function Trailer({ titleId, keys, muted, paused, title }: { titleId: stri
         return;
       }
       if (!data) return;
-      const info = data.event === 'infoDelivery' ? (data.info as { playerState?: number; currentTime?: number } | null) : null;
-      if (typeof info?.currentTime === 'number') second.current = info.currentTime;
+      const info = data.event === 'infoDelivery' ? (data.info as { playerState?: number; currentTime?: number; duration?: number } | null) : null;
+      if (typeof info?.duration === 'number' && info.duration > 0) length.current = info.duration;
+      if (typeof info?.currentTime === 'number') {
+        // Время прыгнуло назад — ролик пошёл по кругу, даже если «играет» не сменилось.
+        if (info.currentTime < second.current - 2) setRun((n) => n + 1);
+        second.current = info.currentTime;
+        // За секунду до конца — под кадр: повтор по кругу начнётся с накладкой.
+        if (length.current && info.currentTime > length.current - 1.2) setSettled(false);
+      }
       const state = data.event === 'onStateChange' ? data.info : info?.playerState;
-      if (state === 1) setPlaying(true);
+      if (typeof state === 'number' && state !== last.current) {
+        if (state === 1) {
+          setPlaying(true);
+          setRun((n) => n + 1);
+        } else if (last.current === 1) setSettled(false);
+        last.current = state;
+      }
       if (data.event === 'onError') failed();
     };
     window.addEventListener('message', listen);
