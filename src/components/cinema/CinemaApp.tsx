@@ -5,9 +5,10 @@ import { useTranslations } from 'next-intl';
 
 import { CINEMA_TABS as TABS, type CinemaTab } from '@/lib/cinema/keys';
 import { TAB } from './styles';
+import { CinemaLockup, MarqueeDecor } from './CinemaMarquee';
 
 /**
- * Кино: три вкладки — слева профиль, посередине лента, справа импорт.
+ * Кино: четыре вкладки — профиль, лента, афиша кинотеатров, импорт.
  * Открывается на ленте; вкладка — в адресе (`?tab=`), как у зала, только
  * меняется без перехода: все три уже на странице и держат своё состояние
  * (место в ленте, идущий импорт).
@@ -32,12 +33,14 @@ export function CinemaApp({
   initialTab,
   profile,
   feed,
+  afisha,
   importer,
   attribution
 }: {
   initialTab: CinemaTab;
   profile: React.ReactNode;
   feed: React.ReactNode;
+  afisha: React.ReactNode;
   importer: React.ReactNode;
   attribution: string;
 }) {
@@ -105,7 +108,7 @@ export function CinemaApp({
     if (next) setTab(next);
   };
 
-  const panes: Record<CinemaTab, React.ReactNode> = { profile, feed, import: importer };
+  const panes: Record<CinemaTab, React.ReactNode> = { profile, feed, afisha, import: importer };
 
   return (
     <TabContext.Provider value={{ tab, setTab }}>
@@ -124,14 +127,22 @@ export function CinemaApp({
           className="mx-auto w-full max-w-6xl snap-start px-4 pt-4 sm:px-6 lg:px-8"
           style={{ scrollMarginTop: 'var(--cinema-top, 69px)' }}
         >
-          <div className="block-card flex items-center gap-4 px-4 py-4 sm:px-7 sm:py-5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-rule bg-sunk sm:h-20 sm:w-20">
+          {/* Вывеска кинотеатра: бархат, золото, лучи и бегущие лампочки
+              (`CinemaMarquee`), мопс-киношник — в золотом медальоне. */}
+          <div
+            className="relative flex items-center gap-3 overflow-hidden rounded-block border-2 border-curtain-gold/80 px-4 pb-5 pt-6 sm:gap-6 sm:px-8 sm:pb-6 sm:pt-7"
+            style={{ backgroundImage: 'linear-gradient(180deg, rgb(var(--curtain-deep)) 0%, rgb(var(--curtain-deep)) 55%, rgb(var(--curtain) / 0.85) 100%)' }}
+          >
+            <MarqueeDecor />
+            <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full border-[3px] border-curtain-gold bg-curtain-deep sm:h-24 sm:w-24">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/podshar-cinema.webp" alt="" width={80} height={80} className="h-full w-full object-cover" draggable={false} />
+              <img src="/assets/podshar-cinema.webp" alt="" width={96} height={96} className="h-full w-full object-cover" draggable={false} />
             </span>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold leading-tight text-ink sm:text-3xl">{t('title')}</h1>
-              <p className="mt-0.5 text-sm text-ink-muted">{t('lead')}</p>
+            <div className="relative flex min-w-0 flex-1 flex-col items-center">
+              <h1 aria-label={t('title')} className="w-full max-w-md">
+                <CinemaLockup title={t('title')} />
+              </h1>
+              <p className="mt-2 text-center text-sm text-curtain-gold/75">{t('lead')}</p>
             </div>
           </div>
         </header>

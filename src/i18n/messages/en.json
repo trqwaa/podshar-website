@@ -704,14 +704,15 @@
       "hello": "i'm the coach down here. ask about training, food or sleep — or say “log it” and i'll write it into your diary"
     },
     "cinema": {
-      "here": "cinema. our own imdb for three: taste profile on the left, recommendation feed in the middle, imports from IMDb and Letterboxd on the right",
+      "here": "cinema. our own imdb for three: a taste profile, a recommendation feed, cinema showtimes and imports from IMDb and Letterboxd",
       "hello": "i'm the film guy here. ask what to watch tonight and i'll pick from your ratings. or say \"add to watch later\"",
       "feed": "the feed: one film per screen, scroll down. \"into it\" and \"not for me\" move the next cards straight away, \"seen it\" asks for a rating",
       "profile": "taste profile: genres, directors, actors, decades, countries, how you rate, favourite film and series",
       "import": "import: a CSV from IMDb or a ZIP from Letterboxd. importing again updates instead of doubling up",
       "rating": "the podshar rating is the average of whichever of the three have seen it",
       "favourite": "favourite film and favourite series are picked on the profile, from what you rated",
-      "curtain": "the curtain at the door. once a visit, then it stays open"
+      "curtain": "the curtain at the door. once a visit, then it stays open",
+      "afisha": "showtimes: what’s on at arena sihlcity and blue cinema in zurich, what our lot wants first. tap a showing and press c — it’s in the shared calendar"
     }
   },
   "quotes": {
@@ -1900,6 +1901,7 @@
     "tabs": {
       "profile": "profile",
       "feed": "feed",
+      "afisha": "showtimes",
       "import": "import"
     },
     "attribution": "posters, synopses and neighbours come from TMDB. this site uses the TMDB API but is not endorsed or certified by TMDB",
@@ -2174,6 +2176,46 @@
         "empty": "rate at least five titles — the pug needs something to read",
         "failed": "the pug choked on his cigar. try again",
         "notFound": "not found on TMDB",
+        "signedOut": "your session ran out — sign in again",
+        "invalid": "something is off"
+      }
+    },
+    "afisha": {
+      "title": "what’s on",
+      "lead": "arena at sihlcity and blue cinema in zurich. what our lot wants to see goes first. tap a showing and put it in the calendar to go together",
+      "loading": "getting the showtimes from the cinemas…",
+      "retry": "try again",
+      "empty": "the cinemas haven’t given us anything yet. check back in a bit",
+      "nothing": "nothing on here that day — pick another day or cinema",
+      "daysLabel": "Day",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "allCinemas": "all",
+      "original": "original version",
+      "want": "watch later",
+      "wanted": "on the list",
+      "tickets": "tickets ↗",
+      "toCalendar": "to calendar",
+      "saving": "adding…",
+      "added": "«{title}» is in the calendar: {when}",
+      "already": "already in the calendar: {when}",
+      "openCalendar": "open",
+      "closeNotice": "Close the notice",
+      "showLabel": "Showing of «{title}», {when}, {cinema}, language {lang}",
+      "source": "showtimes from arena.ch and bluecinema.ch",
+      "updated": "snapshot {when}",
+      "keys": "tap a showing, c — to calendar",
+      "reasons": {
+        "mineWant": "on your watch later",
+        "want": "{names} {n, plural, one {wants} other {want}} to see it",
+        "podshar": "podshar {avg}",
+        "rating": "tmdb {rating}",
+        "new": "new",
+        "soon": "from {day}"
+      },
+      "errors": {
+        "gone": "that showing is no longer listed",
+        "failed": "didn’t work — try again",
         "signedOut": "your session ran out — sign in again",
         "invalid": "something is off"
       }

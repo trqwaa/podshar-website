@@ -674,3 +674,29 @@ html[data-cinema-feed] {
 .cinema-in {
   animation: cinema-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Лампочки вывески кино: два ряда через одну, горят по очереди — «бегущие
+   огни» над входом в кинотеатр. Лампочка — заливка (`--halo` в золотой
+   оправе), без свечения-тени. Общее правило `prefers-reduced-motion` выше
+   останавливает мигание: остаются гореть обе. */
+.marquee-bulbs {
+  background-image: radial-gradient(circle, rgb(var(--halo)) 0 2.2px, rgb(var(--curtain-gold)) 2.6px 3.4px, transparent 3.8px);
+  background-size: 18px 100%;
+  background-repeat: repeat-x;
+  background-position: 0 center;
+  animation: marquee-blink 1.1s steps(1, end) infinite;
+}
+
+.marquee-bulbs--off {
+  background-position: 9px center;
+  animation-delay: -0.55s;
+}
+
+@keyframes marquee-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}

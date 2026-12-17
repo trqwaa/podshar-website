@@ -704,14 +704,15 @@
       "hello": "ich bin hier der trainer. frag nach training, essen oder schlaf — oder sag „trag ein“, dann schreib ich’s ins tagebuch"
     },
     "cinema": {
-      "here": "kino. unser eigenes imdb für drei: links das geschmacksprofil, in der mitte der empfehlungs-feed, rechts der import aus IMDb und Letterboxd",
+      "here": "kino. unser eigenes imdb für drei: geschmacksprofil, empfehlungs-feed, kinoprogramm und import aus IMDb und Letterboxd",
       "hello": "ich bin hier der filmfreak. frag, was du heute abend schauen sollst — ich such nach deinen bewertungen aus. oder sag «auf die merkliste»",
       "feed": "der feed: ein film pro bildschirm, nach unten wischen. «gefällt» und «nichts für mich» verschieben die nächsten karten sofort, «gesehen» fragt nach einer bewertung",
       "profile": "geschmacksprofil: genres, regie, schauspieler, jahrzehnte, länder, wie du bewertest, lieblingsfilm und -serie",
       "import": "import: CSV aus IMDb oder ZIP aus Letterboxd. ein zweiter import aktualisiert statt zu verdoppeln",
       "rating": "die podshar-wertung ist der schnitt derer von uns dreien, die ihn gesehen haben",
       "favourite": "lieblingsfilm und lieblingsserie wählst du im profil, aus dem bewerteten",
-      "curtain": "der vorhang am eingang. einmal pro besuch, danach bleibt er offen"
+      "curtain": "der vorhang am eingang. einmal pro besuch, danach bleibt er offen",
+      "afisha": "kinoprogramm: was im arena sihlcity und in den blue cinemas in zürich läuft, oben das, was unsere leute sehen wollen. vorstellung antippen und c — sie steht im gemeinsamen kalender"
     }
   },
   "quotes": {
@@ -1900,6 +1901,7 @@
     "tabs": {
       "profile": "profil",
       "feed": "feed",
+      "afisha": "programm",
       "import": "import"
     },
     "attribution": "poster, inhalte und nachbarn stammen von TMDB. diese seite nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert",
@@ -2176,6 +2178,46 @@
         "notFound": "bei TMDB nicht gefunden",
         "signedOut": "die sitzung ist abgelaufen — melde dich neu an",
         "invalid": "etwas stimmt nicht"
+      }
+    },
+    "afisha": {
+      "title": "was läuft im kino",
+      "lead": "arena im sihlcity und blue cinema in zürich. oben steht, was unsere leute sehen wollen. tipp auf eine vorstellung — ab in den kalender, und ihr geht zusammen",
+      "loading": "hole das programm von den kinos…",
+      "retry": "nochmal",
+      "empty": "die kinos haben noch nichts geliefert. schau gleich nochmal rein",
+      "nothing": "an dem tag läuft hier nichts — nimm einen anderen tag oder ein anderes kino",
+      "daysLabel": "Tag",
+      "today": "heute",
+      "tomorrow": "morgen",
+      "allCinemas": "alle",
+      "original": "originalversion",
+      "want": "merken",
+      "wanted": "gemerkt",
+      "tickets": "tickets ↗",
+      "toCalendar": "in den kalender",
+      "saving": "trage ein…",
+      "added": "«{title}» steht im kalender: {when}",
+      "already": "steht schon im kalender: {when}",
+      "openCalendar": "öffnen",
+      "closeNotice": "Hinweis schliessen",
+      "showLabel": "Vorstellung «{title}», {when}, {cinema}, Sprache {lang}",
+      "source": "vorstellungen von arena.ch und bluecinema.ch",
+      "updated": "stand {when}",
+      "keys": "vorstellung antippen, c — in den kalender",
+      "reasons": {
+        "mineWant": "auf deiner merkliste",
+        "want": "{names} {n, plural, one {will} other {wollen}} ihn sehen",
+        "podshar": "podshar {avg}",
+        "rating": "tmdb {rating}",
+        "new": "neu",
+        "soon": "ab {day}"
+      },
+      "errors": {
+        "gone": "diese vorstellung steht nicht mehr im programm",
+        "failed": "hat nicht geklappt — versuch’s nochmal",
+        "signedOut": "sitzung abgelaufen — melde dich neu an",
+        "invalid": "irgendwas stimmt nicht"
       }
     }
   }

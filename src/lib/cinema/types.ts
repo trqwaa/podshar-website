@@ -112,3 +112,45 @@ export type FoundLine = {
   want: boolean;
   podshar: number | null;
 };
+
+/** Сеанс в афише — с кинотеатром: один фильм идёт в нескольких. */
+export type AfishaShow = {
+  cinema: string;
+  cinemaName: string;
+  /** Ключ фильма у кинотеатра — по нему календарь находит сеанс в снимке. */
+  film: string;
+  at: string;
+  until: string | null;
+  screen: string;
+  lang: string;
+  original: boolean;
+  extra: string | null;
+  url: string;
+};
+
+/** Почему фильм в афише интересен троим — слова в каталогах. */
+export type AfishaReason =
+  | { kind: 'mineWant' }
+  | { kind: 'want'; names: string[] }
+  | { kind: 'podshar'; avg: number }
+  | { kind: 'rating'; rating: number }
+  | { kind: 'new' }
+  | { kind: 'soon'; day: string };
+
+export type AfishaLine = {
+  key: string;
+  title: string;
+  original: string | null;
+  minutes: number | null;
+  poster: string | null;
+  /** В каталоге кино — тогда «оценить» и «хочу» сразу по id. */
+  id: string | null;
+  tmdb: string | null;
+  mine: { want: boolean; rating: number | null };
+  reasons: AfishaReason[];
+  /** Чем выше, тем раньше в списке: хотят свои, высокий рейтинг, премьера. */
+  score: number;
+  shows: AfishaShow[];
+};
+
+export type AfishaView = { films: AfishaLine[]; cinemas: { id: string; name: string; site: string }[]; fetchedAt: string | null; stale: boolean };

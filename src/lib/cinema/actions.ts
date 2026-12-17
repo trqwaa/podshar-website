@@ -27,8 +27,10 @@ import {
 import { KINDS, GENRES } from './genres';
 import { askCriticFor } from './critic';
 import { IMPORT_BATCH } from './parse';
-import { FEED_SIZE, feedFor, findLinesFor, rateStateFor } from './views';
-import type { Card, FoundLine, RateState } from './types';
+import { FEED_SIZE, afishaFor, feedFor, findLinesFor, rateStateFor } from './views';
+import type { AfishaView, Card, FoundLine, RateState } from './types';
+import { CINEMAS, isCinemaId, refreshStale, showingOf, type CinemaId } from './afisha';
+import { putEventExtra } from '@/lib/calendar/extras';
 
 /**
  * Всё, что кино может менять. Каждое действие берёт человека из сессии:
@@ -359,4 +361,63 @@ export async function addByTitle(input: unknown): Promise<{ error?: string; id?:
   if (!parsed.success) return { error: 'invalid' };
   const id = await findOrAddByTitle(parsed.data.title, parsed.data.year, false);
   return id ? { id } : { error: 'notFound' };
+}
+
+// ─── Афиша ──────────────────────────────────────────────────────────────────
+
+const AfishaIn = z.object({ locale: LocaleIn });
+
+/**
+ * Афиша для вкладки — после отрисовки, из снимков в базе. Устарел снимок —
+ * переснимается после ответа (`after()`): к следующему запросу уже свежий.
+ */
+export async function afishaNow(input: unknown): Promise<{ error?: string; view?: AfishaView }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = AfishaIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const view = await afishaFor(userId, parsed.data.locale);
+  if (view.stale) after(() => refreshStale().catch((error) => console.warn('[podshar] afisha refresh:', error)));
+  return { view };
+}
+
+const ShowIn = z.object({ cinema: z.string().refine(isCinemaId), film: z.string().min(3).max(60), at: z.string().datetime() });
+
+/**
+ * Сеанс из афиши — в общий календарь: название, кинотеатр и зал, язык,
+ * ссылка на билеты, значок кино и остановка кинотеатра — сразу видно, когда
+ * выезжать. Пишется только то, что правда есть в снимке афиши; тот же сеанс
+ * второй раз не ложится.
+ */
+export async function afishaToCalendar(input: unknown): Promise<{ error?: string; ok?: boolean; already?: boolean; day?: string }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = ShowIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const { cinema, film, at } = parsed.data;
+  const found = await showingOf(cinema as CinemaId, film, at);
+  if (!found) return { error: 'gone' };
+  const { film: f, show } = found;
+  const src = CINEMAS[cinema as CinemaId];
+  const startsAt = new Date(show.at);
+  const endsAt = show.until ? new Date(show.until) : new Date(startsAt.getTime() + ((f.minutes ?? 110) + 20) * 60_000);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich' }).format(startsAt);
+
+  const same = await prisma.calendarEvent.findFirst({ where: { title: f.title, startsAt }, select: { id: true } });
+  if (same) return { ok: true, already: true, day };
+  const created = await prisma.calendarEvent.create({
+    data: {
+      title: f.title,
+      location: `${src.name}, ${show.screen}`.slice(0, 120),
+      description: [[show.lang, show.extra].filter(Boolean).join(' · '), show.url].join('\n').slice(0, 1000),
+      startsAt,
+      endsAt,
+      allDay: false,
+      createdById: userId
+    },
+    select: { id: true }
+  });
+  await putEventExtra(created.id, { station: src.stop, icon: 'cinema' }, startsAt);
+  revalidatePath('/calendar');
+  return { ok: true, day };
 }

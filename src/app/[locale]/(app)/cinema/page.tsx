@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 
 import { CinemaApp } from '@/components/cinema/CinemaApp';
+import { Afisha } from '@/components/cinema/Afisha';
 import { Feed } from '@/components/cinema/Feed';
 import { Importer } from '@/components/cinema/Importer';
 import { ProfilePane } from '@/components/cinema/ProfilePane';
@@ -62,6 +63,8 @@ export default async function CinemaPage({
       // Новый импорт — новая лента: ключ по последнему законченному импорту.
       // Действия в самой ленте страницу не перерисовывают, и место в ней не теряется.
       feed={<Feed key={lastImport} initial={cards} attribution={t('attribution')} />}
+      // Афиша грузится сама, когда вкладку открыли: рендер в кинотеатры не ходит.
+      afisha={<Afisha />}
       importer={<Importer history={history} pending={pending.enrich} catalog={pending.catalog} tmdb={tmdbConfigured()} />}
     />
   );

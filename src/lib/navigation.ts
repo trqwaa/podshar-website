@@ -347,7 +347,9 @@ export const NAV_GROUPS: NavGroup[] = [
           { id: 'favourite', terms: ['любим', 'улюблен', 'favorite', 'favourite', 'liebling'] },
           { id: 'rating', terms: ['рейт', 'оценк', 'оцінк', 'rating', 'bewertung', 'средн', 'середн', 'average'] },
           { id: 'profile', terms: ['вкус', 'смак', 'жанр', 'режисс', 'режисер', 'актёр', 'актер', 'актор', 'taste', 'genre', 'director', 'regie', 'geschmack', 'профил', 'профіл', 'profile'] },
-          { id: 'curtain', terms: ['занавес', 'завіс', 'curtain', 'vorhang'] }
+          { id: 'curtain', terms: ['занавес', 'завіс', 'curtain', 'vorhang'] },
+          // Афиша кинотеатров (17 декабря 2026). Без голого «кино»: «поездка в кино» — календарь.
+          { id: 'afisha', terms: ['афиш', 'афіш', 'сеанс', 'showtime', 'kinoprogramm', 'sihlcity', 'abaton', 'blue cinema', 'arena cinemas'] }
         ]
       },
       {
