@@ -10,7 +10,7 @@ import { readSession } from '@/lib/auth/session';
 import { cinemaMembers, pickMember } from '@/lib/cinema/catalog';
 import { CINEMA_TABS, type CinemaTab } from '@/lib/cinema/keys';
 import { tmdbConfigured } from '@/lib/cinema/tmdb';
-import { feedFor, importHistory, pendingFor, profileFor } from '@/lib/cinema/views';
+import { feedFor, importHistory, pendingFor, profileFor, titlePrefOf } from '@/lib/cinema/views';
 import { resolveLocale } from '@/lib/locale';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -43,12 +43,13 @@ export default async function CinemaPage({
   const members = await cinemaMembers();
   const { member, mine } = pickMember(members, query.who, userId);
 
-  const [t, cards, profile, history, pending] = await Promise.all([
+  const [t, cards, profile, history, pending, titles] = await Promise.all([
     getTranslations({ locale, namespace: 'cinema' }),
     userId ? feedFor(userId, locale) : [],
     member ? profileFor(member.id, userId, locale) : null,
     userId ? importHistory(userId) : [],
-    userId ? pendingFor(userId) : { enrich: 0, catalog: 0 }
+    userId ? pendingFor(userId) : { enrich: 0, catalog: 0 },
+    titlePrefOf(userId)
   ]);
   const lastImport = history.find((h) => h.finished)?.at ?? 'none';
 
@@ -60,9 +61,9 @@ export default async function CinemaPage({
       initialTab={tab}
       attribution={t('attribution')}
       profile={<ProfilePane view={profile} members={members} locale={locale} />}
-      // Новый импорт — новая лента: ключ по последнему законченному импорту.
+      // Новый импорт или «названия по-английски» — новая лента: ключ по ним.
       // Действия в самой ленте страницу не перерисовывают, и место в ней не теряется.
-      feed={<Feed key={lastImport} initial={cards} attribution={t('attribution')} />}
+      feed={<Feed key={`${lastImport}:${titles}`} initial={cards} attribution={t('attribution')} />}
       // Афиша грузится сама, когда вкладку открыли: рендер в кинотеатры не ходит.
       afisha={<Afisha />}
       importer={<Importer history={history} pending={pending.enrich} catalog={pending.catalog} tmdb={tmdbConfigured()} />}

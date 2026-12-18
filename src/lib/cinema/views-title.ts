@@ -7,7 +7,7 @@ import { cinemaMembers, searchCatalog } from './catalog';
 import { isSeriesKind, typeOf } from './genres';
 import { details, refKey, searchMany, tmdbConfigured } from './tmdb';
 import type { FoundLine, RateState, TitleInfo } from './types';
-import { CARD, LINE, localName, localOverview, podsharOf, shortNames } from './views';
+import { CARD, LINE, localName, localOverview, namesFor, podsharOf, shortNames } from './views';
 
 /**
  * Что нужно окнам раздела: окно оценки (`rateStateFor`), поиск «найти и
@@ -29,7 +29,7 @@ export async function rateStateFor(userId: string, titleId: string, locale: Loca
   if (!row) return null;
   return {
     id: row.id,
-    name: localName(row, locale),
+    name: localName(row, await namesFor(userId, locale)),
     year: row.year,
     type: typeOf(row),
     poster: row.posterPath,
@@ -48,9 +48,11 @@ export async function rateStateFor(userId: string, titleId: string, locale: Loca
  */
 export async function findLinesFor(userId: string, query: string, locale: Locale, withTmdb: boolean): Promise<{ local: FoundLine[]; remote: FoundLine[] }> {
   if (!authConfigured()) return { local: [], remote: [] };
+  // Названия — по настройке человека: «по-английски» — и TMDB спрашивается по-английски.
+  const nameLocale = await namesFor(userId, locale);
   const [ids, hits] = await Promise.all([
     searchCatalog(query, 8),
-    withTmdb && tmdbConfigured() ? searchMany(query, locale, 8).catch((error) => (console.warn('[podshar] cinema search:', error), [])) : Promise.resolve([])
+    withTmdb && tmdbConfigured() ? searchMany(query, nameLocale, 8).catch((error) => (console.warn('[podshar] cinema search:', error), [])) : Promise.resolve([])
   ]);
   // Что из найденного в TMDB уже лежит в каталоге — показывать как своё.
   const known = hits.length
@@ -72,7 +74,7 @@ export async function findLinesFor(userId: string, query: string, locale: Locale
     if (!row) return [];
     const mine = marks.find((m) => m.userId === userId && m.titleId === id);
     const rated = marks.filter((m) => m.titleId === id && m.rating !== null);
-    const name = localName(row, locale);
+    const name = localName(row, nameLocale);
     return [
       {
         id,
@@ -116,6 +118,7 @@ export async function findLinesFor(userId: string, query: string, locale: Locale
  */
 export async function titleInfoFor(userId: string, ask: { id?: string; tmdb?: string }, locale: Locale): Promise<TitleInfo | null> {
   if (!authConfigured()) return null;
+  const nameLocale = await namesFor(userId, locale);
   const ref = ask.tmdb ? { kind: (ask.tmdb[0] === 'm' ? 'movie' : 'tv') as 'movie' | 'tv', id: Number(ask.tmdb.slice(1)) } : null;
   const row = await prisma.cinemaTitle.findFirst({
     where: ask.id ? { id: ask.id } : ref ? { tmdbKind: ref.kind, tmdbId: ref.id } : { id: '' },
@@ -129,7 +132,7 @@ export async function titleInfoFor(userId: string, ask: { id?: string; tmdb?: st
     ]);
     const names = shortNames(members);
     const mine = marks.find((m) => m.userId === userId);
-    const name = localName(row, locale);
+    const name = localName(row, nameLocale);
     return {
       id: row.id,
       tmdb: row.tmdbKind && row.tmdbId ? refKey({ kind: row.tmdbKind as 'movie' | 'tv', id: row.tmdbId }) : null,
@@ -161,7 +164,7 @@ export async function titleInfoFor(userId: string, ask: { id?: string; tmdb?: st
   if (!ref || !tmdbConfigured()) return null;
   const d = await details(ref).catch(() => null);
   if (!d) return null;
-  const name = (d.names as Local)[locale] ?? d.names.en ?? d.title;
+  const name = (d.names as Local)[nameLocale] ?? d.names.en ?? d.title;
   return {
     id: null,
     tmdb: refKey(ref),

@@ -4,7 +4,7 @@ import { Link, type Locale } from '@/i18n/routing';
 import type { CinemaMember } from '@/lib/cinema/catalog';
 import type { ProfileView, TitleLine } from '@/lib/cinema/types';
 import type { Slice } from '@/lib/cinema/taste';
-import { FavouritePicker, Unwant } from './ProfileControls';
+import { FavouritePicker, TitleLangToggle, Unwant } from './ProfileControls';
 import { CriticAsk, CriticWant } from './CriticControls';
 import { criticLines, criticOf } from '@/lib/cinema/critic';
 import { modelConfigured } from '@/lib/assistant/model';
@@ -93,7 +93,7 @@ export async function ProfilePane({
         <p className="rounded-block bg-sunk px-4 py-6 text-center text-ink-muted">{mine ? t('profile.empty') : t('profile.emptyOther', { name: view.member.name })}</p>
       ) : null}
 
-      <Critic memberId={view.member.id} name={view.member.name} mine={mine} locale={locale} />
+      <Critic memberId={view.member.id} name={view.member.name} mine={mine} locale={locale} names={view.names} />
 
       <section className="flex flex-col gap-2">
         <h2 className="ps-label">{t('profile.favourites')}</h2>
@@ -196,6 +196,14 @@ export async function ProfilePane({
       <Shelf title={t('profile.best')} lines={view.best} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} action={rate} />
       <Shelf title={t('profile.recent')} lines={view.recent} rating={(n) => t('profile.theirs', { n: score(n) })} seasons={(n) => t('profile.bySeasons', { n })} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} action={rate} />
       <Shelf title={t('profile.liked')} lines={view.liked} podshar={(avg) => t('profile.podshar', { avg: decimal(avg) })} action={rate} />
+
+      {/* Настройки кино — только хозяину: пока одна, названия по-английски. */}
+      {mine ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="ps-label">{t('profile.settings')}</h2>
+          <TitleLangToggle current={view.titleLang} />
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -313,10 +321,10 @@ function Shelf({
  * Мопс-критик (17 декабря 2026): разбор вкуса и советы «по вайбу». Модель —
  * только по кнопке хозяина профиля; остальные видят его последний разбор.
  */
-async function Critic({ memberId, name, mine, locale }: { memberId: string; name: string; mine: boolean; locale: Locale }) {
+async function Critic({ memberId, name, mine, locale, names }: { memberId: string; name: string; mine: boolean; locale: Locale; names: Locale }) {
   const t = await getTranslations({ locale, namespace: 'cinema.critic' });
   const verdict = await criticOf(memberId, locale);
-  const picks = verdict ? await criticLines(verdict, locale) : [];
+  const picks = verdict ? await criticLines(verdict, names) : [];
   const when = verdict ? new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'Europe/Zurich' }).format(new Date(verdict.at)) : null;
   return (
     <section className="block-card flex flex-col gap-4 p-4 sm:p-6">

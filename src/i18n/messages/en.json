@@ -2117,7 +2117,12 @@
       "findNothingNoTmdb": "not in the catalogue, and tmdb needs a key to ask",
       "findNowhere": "nothing anywhere. try the english title or add the year",
       "findWant": "watch later",
-      "findWanted": "on the list"
+      "findWanted": "on the list",
+      "settings": "cinema settings",
+      "titleLang": "film titles",
+      "titleLangSite": "in the site’s language",
+      "titleLangEn": "in english",
+      "titleLangHint": "titles only: synopses and labels stay in the site’s language"
     },
     "import": {
       "lead": "drop an export in — ratings land in your profile and the feed. importing again updates instead of doubling up",

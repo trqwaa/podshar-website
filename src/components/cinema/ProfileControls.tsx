@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/routing';
 
-import { editMark, setFavourite } from '@/lib/cinema/actions';
+import { editMark, setFavourite, setTitleLang } from '@/lib/cinema/actions';
 import type { TitleLine } from '@/lib/cinema/types';
 import { BUTTON, GHOST, INPUT } from './styles';
 
@@ -113,5 +113,47 @@ export function Unwant({ id }: { id: string }) {
     >
       {t('unwant')}
     </button>
+  );
+}
+
+/**
+ * «Названия фильмов: на языке сайта / по-английски» — некоторые фильмы
+ * помнишь только по-английски (NellleT, 18 декабря 2026). Только названия:
+ * описания и подписи остаются на языке страницы.
+ */
+export function TitleLangToggle({ current }: { current: 'site' | 'en' }) {
+  const t = useTranslations('cinema.profile');
+  const router = useRouter();
+  const [value, setValue] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const pick = async (lang: 'site' | 'en') => {
+    if (busy || lang === value) return;
+    setBusy(true);
+    setValue(lang);
+    const res = await setTitleLang({ lang }).catch(() => ({ error: 'generic' }));
+    setBusy(false);
+    if ('error' in res && res.error) setValue(value);
+    else router.refresh();
+  };
+  return (
+    <div className="flex flex-col gap-1.5 rounded-block bg-surface p-3">
+      <p className="text-sm font-semibold">{t('titleLang')}</p>
+      <div role="radiogroup" aria-label={t('titleLang')} className="flex flex-wrap gap-1.5">
+        {(['site', 'en'] as const).map((lang) => (
+          <button
+            key={lang}
+            type="button"
+            role="radio"
+            aria-checked={value === lang}
+            disabled={busy}
+            onClick={() => void pick(lang)}
+            className={`ps-press rounded-full px-3 py-1.5 text-sm font-semibold lowercase ${value === lang ? 'bg-ink text-surface' : 'bg-sunk text-ink hover:bg-rule-soft'}`}
+          >
+            {t(lang === 'site' ? 'titleLangSite' : 'titleLangEn')}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-ink-muted">{t('titleLangHint')}</p>
+    </div>
   );
 }

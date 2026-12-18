@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { cache } from 'react';
+
 import type { Locale } from '@/i18n/routing';
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
@@ -22,6 +24,24 @@ type Local = Partial<Record<Locale, string>>;
 export function localName(row: { title: string; names: unknown }, locale: Locale): string {
   const names = (row.names ?? {}) as Local;
   return names[locale] ?? (locale === 'uk' ? (names.en ?? names.ru) : undefined) ?? names.en ?? row.title;
+}
+
+/**
+ * Названия фильмов на английском — настройка человека (NellleT, 18 декабря
+ * 2026: «некоторые фильмы я знаю только по-английски»). Лежит в `countdowns`
+ * (`cinema-titles:<id>`, `en`), без миграции; нет строки — на языке сайта.
+ * Касается только названий: описания и подписи остаются на языке страницы.
+ * Один запрос на запрос страницы (`cache`).
+ */
+export const titlePrefOf = cache(async (userId: string | null): Promise<'site' | 'en'> => {
+  if (!userId || !authConfigured()) return 'site';
+  const row = await prisma.countdown.findUnique({ where: { key: `cinema-titles:${userId}` }, select: { label: true } });
+  return row?.label === 'en' ? 'en' : 'site';
+});
+
+/** На каком языке человеку названия: английский по настройке, иначе язык страницы. */
+export async function namesFor(userId: string | null, locale: Locale): Promise<Locale> {
+  return (await titlePrefOf(userId)) === 'en' ? 'en' : locale;
 }
 
 export function localOverview(overviews: unknown, locale: Locale): string | null {
@@ -73,7 +93,7 @@ export function podsharOf(titleId: string, marks: readonly Mark[], names: Map<st
   return { avg, votes };
 }
 
-export async function cardsOf(picks: Suggestion[], locale: Locale, marks: readonly Mark[], members: CinemaMember[]): Promise<Card[]> {
+export async function cardsOf(picks: Suggestion[], locale: Locale, marks: readonly Mark[], members: CinemaMember[], nameLocale: Locale = locale): Promise<Card[]> {
   if (picks.length === 0) return [];
   const anchors = picks.flatMap((p) => p.reasons.flatMap((r) => (r.kind === 'anchor' || r.kind === 'audience' ? [r.titleId] : [])));
   const rows = await prisma.cinemaTitle.findMany({ where: { id: { in: [...new Set([...picks.map((p) => p.id), ...anchors])] } }, select: CARD });
@@ -92,13 +112,13 @@ export async function cardsOf(picks: Suggestion[], locale: Locale, marks: readon
         case 'anchor':
         case 'audience': {
           const anchor = byId.get(r.titleId);
-          return anchor ? [{ kind: r.kind, title: localName(anchor, locale) }] : [];
+          return anchor ? [{ kind: r.kind, title: localName(anchor, nameLocale) }] : [];
         }
         default:
           return [r];
       }
     });
-    const name = localName(row, locale);
+    const name = localName(row, nameLocale);
     return [
       {
         id: row.id,
@@ -144,7 +164,7 @@ export async function feedFor(
     shown: options.shown,
     filter: options.filter
   });
-  return cardsOf(picks, locale, marks, members);
+  return cardsOf(picks, locale, marks, members, await namesFor(userId, locale));
 }
 
 export const LINE = { id: true, title: true, names: true, year: true, kind: true, genres: true, language: true, countries: true, originalTitle: true, posterPath: true } as const;
@@ -169,6 +189,9 @@ export async function profileFor(memberId: string, viewerId: string | null, loca
   ]);
   const member = members.find((m) => m.id === memberId);
   if (!member) return null;
+  // Названия — по настройке того, кто смотрит, а не хозяина профиля.
+  const pref = await titlePrefOf(viewerId);
+  const names: Locale = pref === 'en' ? 'en' : locale;
 
   const own = marks.filter((m) => m.userId === memberId);
   const stats = tasteStats(catalog, memberId, marks);
@@ -219,7 +242,7 @@ export async function profileFor(memberId: string, viewerId: string | null, loca
   const ratingOf = new Map(own.map((m) => [m.titleId, m.rating]));
   const line = (id: string) => {
     const row = rows.get(id);
-    return row ? lineOf(row, locale, ratingOf.get(id) ?? null, podshar(id), seasonsRated.get(id) ?? 0) : null;
+    return row ? lineOf(row, names, ratingOf.get(id) ?? null, podshar(id), seasonsRated.get(id) ?? 0) : null;
   };
   const lines = (list: { titleId: string }[]) => list.map((m) => line(m.titleId)).filter((l): l is TitleLine => l !== null);
 
@@ -232,6 +255,8 @@ export async function profileFor(memberId: string, viewerId: string | null, loca
   return {
     member: { id: member.id, handle: member.handle, name: member.displayName },
     mine: viewerId === memberId,
+    names,
+    titleLang: pref,
     stats,
     favourites: {
       movie: profile?.favoriteMovieId ? line(profile.favoriteMovieId) : null,
@@ -284,6 +309,6 @@ export async function cinemaPulse(userId: string, locale: Locale): Promise<{ nam
     orderBy: { ratedAt: 'desc' },
     select: { rating: true, user: { select: { displayName: true } }, title: { select: { title: true, names: true } } }
   });
-  if (last?.rating) return { name: last.user.displayName.trim().split(/\s+/)[0].toLowerCase(), title: localName(last.title, locale), rating: last.rating };
+  if (last?.rating) return { name: last.user.displayName.trim().split(/\s+/)[0].toLowerCase(), title: localName(last.title, await namesFor(userId, locale)), rating: last.rating };
   return { catalog: await prisma.cinemaTitle.count() };
 }

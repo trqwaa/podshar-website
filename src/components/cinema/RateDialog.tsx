@@ -221,8 +221,8 @@ export function RateDialog({
           </button>
         </div>
 
+        {/* Фраза мопса и что стоит — над ним: сам он в смокинге стоит прямо на шкале. */}
         <div className="flex flex-col items-center">
-          <RatingPug rating={face} className="h-36 w-36 sm:h-40 sm:w-40" />
           <p aria-live="polite" className="min-h-[1.5rem] text-center text-base font-semibold lowercase">
             {face !== null ? t(`says.s${face}`) : t('saysNone')}
           </p>
@@ -253,6 +253,10 @@ export function RateDialog({
           </div>
         ) : null}
         {count && season !== null ? <p className="-mt-1 text-sm text-ink-muted">{t('seasonHint')}</p> : null}
+
+        <div className="-mb-3 flex justify-center">
+          <RatingPug rating={face} className="h-[11rem] w-[8.8rem] sm:h-[12.5rem] sm:w-[10rem]" />
+        </div>
 
         <RatingScale
           value={picked ?? chosen ?? now}

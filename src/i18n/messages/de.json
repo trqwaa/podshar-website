@@ -2117,7 +2117,12 @@
       "findNothingNoTmdb": "nicht im katalog, und tmdb geht ohne schlüssel nicht",
       "findNowhere": "nirgends gefunden. versuch den englischen titel oder mit jahr",
       "findWant": "merken",
-      "findWanted": "gemerkt"
+      "findWanted": "gemerkt",
+      "settings": "kino-einstellungen",
+      "titleLang": "filmtitel",
+      "titleLangSite": "in der sprache der seite",
+      "titleLangEn": "auf englisch",
+      "titleLangHint": "nur die titel: beschreibungen und beschriftungen bleiben in der sprache der seite"
     },
     "import": {
       "lead": "wirf einen export rein — bewertungen landen im profil und im feed. ein zweiter import aktualisiert statt zu verdoppeln",

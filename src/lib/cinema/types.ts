@@ -5,6 +5,7 @@
 
 import type { TitleType } from './genres';
 import type { TasteStats } from './taste';
+import type { Locale } from '@/i18n/routing';
 
 /** Причина «почему тебе это», уже с именами — браузер только подставляет слова. */
 export type CardReason =
@@ -62,6 +63,9 @@ export type TitleLine = {
 export type ProfileView = {
   member: { id: string; handle: string; name: string };
   mine: boolean;
+  /** На каком языке названия у того, кто смотрит (настройка «названия по-английски»). */
+  names: Locale;
+  titleLang: 'site' | 'en';
   stats: TasteStats;
   favourites: { movie: TitleLine | null; series: TitleLine | null };
   best: TitleLine[];

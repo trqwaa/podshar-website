@@ -6,7 +6,7 @@ import { CINEMAS, CINEMA_IDS, afishaSnapshots, type AfishaFilm } from './afisha'
 import { catalogNow, cinemaMembers, marksNow } from './catalog';
 import { tasteStats } from './taste';
 import type { AfishaLine, AfishaReason, AfishaShow, AfishaView } from './types';
-import { localName, shortNames } from './views';
+import { localName, namesFor, shortNames } from './views';
 
 // ─── Афиша ──────────────────────────────────────────────────────────────────
 
@@ -16,6 +16,7 @@ import { localName, shortNames } from './views';
  * рейт подшара. Найденное в каталоге зовётся по-своему на языке страницы.
  */
 export async function afishaFor(userId: string, locale: Locale): Promise<AfishaView> {
+  const nameLocale = await namesFor(userId, locale);
   const { cinemas, stale } = await afishaSnapshots();
   const groups = new Map<string, { film: AfishaFilm; shows: AfishaShow[] }>();
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9а-яё]+/g, '');
@@ -88,8 +89,8 @@ export async function afishaFor(userId: string, locale: Locale): Promise<AfishaV
     const forUs = (mine?.want ? 4 : 0) + wanters.length * 4 + tasteUs * 2 + (avg !== null ? (avg - 6) * 0.5 : 0) + common;
     return {
       key,
-      title: row ? localName(row, locale) : film.title,
-      original: film.original && film.original !== film.title ? film.original : row && row.title !== localName(row, locale) ? row.title : null,
+      title: row ? localName(row, nameLocale) : film.title,
+      original: film.original && film.original !== film.title ? film.original : row && row.title !== localName(row, nameLocale) ? row.title : null,
       minutes: film.minutes,
       poster: film.poster,
       id: row?.id ?? null,

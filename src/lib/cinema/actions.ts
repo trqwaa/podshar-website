@@ -440,3 +440,20 @@ export async function titleInfo(input: unknown): Promise<{ error?: string; info?
   const info = await titleInfoFor(userId, parsed.data, parsed.data.locale);
   return info ? { info } : { error: 'gone' };
 }
+
+// ─── Настройки ──────────────────────────────────────────────────────────────
+
+const LangIn = z.object({ lang: z.enum(['site', 'en']) });
+
+/** «Названия по-английски» — своя настройка, `countdowns` (`cinema-titles:<id>`). */
+export async function setTitleLang(input: unknown): Promise<{ error?: string; ok?: boolean }> {
+  const userId = await me();
+  if (!userId) return { error: 'signedOut' };
+  const parsed = LangIn.safeParse(input);
+  if (!parsed.success) return { error: 'invalid' };
+  const key = `cinema-titles:${userId}`;
+  if (parsed.data.lang === 'site') await prisma.countdown.deleteMany({ where: { key } });
+  else await prisma.countdown.upsert({ where: { key }, create: { key, label: 'en', targetAt: new Date() }, update: { label: 'en' } });
+  refresh();
+  return { ok: true };
+}
