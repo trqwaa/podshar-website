@@ -71,7 +71,7 @@ export default async function ProfilePage({
   // держать ссылки на них где-то в заметках.
   // День рождения: свой и кто его разблокирует. Владельцу — ещё и у всех, с
   // кнопкой «разблокировать».
-  const [games, own, owner, members, sleepKey] = await Promise.all([
+  const [games, own, owner, members, sleepKey, tgLink] = await Promise.all([
     prisma.gameAccount.findMany({
       where: { userId: user.id },
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'desc' }],
@@ -82,8 +82,11 @@ export default async function ProfilePage({
     user.role === 'OWNER'
       ? prisma.user.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true, displayName: true } })
       : null,
-    prisma.countdown.findUnique({ where: { key: `sleep-token:${user.id}` }, select: { targetAt: true } })
+    prisma.countdown.findUnique({ where: { key: `sleep-token:${user.id}` }, select: { targetAt: true } }),
+    prisma.countdown.findUnique({ where: { key: `tg-link:${user.id}` }, select: { label: true } })
   ]);
+  // Бот в телеге: карточка есть, только когда бот задан на Vercel.
+  const tgBot = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '') || null;
   const dates = members ? await birthdaysOf(members.map((member) => member.id)) : null;
   const dota = games.filter((g) => g.game === 'DOTA2');
   const brawl = games.filter((g) => g.game === 'BRAWL_STARS');
@@ -118,13 +121,14 @@ export default async function ProfilePage({
         />
       </div>
 
-      {/* Подключения: сон из «Здоровья» и уведомления мопса. Ключ уведомлений —
+      {/* Подключения: сон из «Здоровья», уведомления мопса и бот в телеге. Ключ уведомлений —
           с сервера, при запросе: добавили его на Vercel — и без пересборки. */}
       <div id="connections" className="animate-rise-in scroll-mt-20 [animation-delay:105ms]">
         <Connections
           sleepSince={sleepKey?.targetAt.getTime() ?? null}
           pushKey={process.env.VAPID_PUBLIC_KEY ?? null}
           sleepUrl={`${CANONICAL_ORIGIN}/api/gym/sleep`}
+          telegram={tgBot ? { bot: tgBot, linked: tgLink ? (tgLink.label.split('|')[1] ?? '') : null } : null}
         />
       </div>
 

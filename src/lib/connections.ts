@@ -77,3 +77,31 @@ export async function dropPush(input: unknown): Promise<{ ok?: boolean; error?: 
   await prisma.countdown.deleteMany({ where: { key: `push:${session.userId}:${sha(endpoint.data).slice(0, 16)}` } });
   return { ok: true };
 }
+
+/**
+ * Привязка телеграма (1.70): одноразовый код на 15 минут, в базе — его
+ * SHA-256 (`tg-code:<хеш>` → человек). Ссылка ведёт в бота с этим кодом,
+ * бот по нему записывает `tg-link:<id>`. Код в адресе — не беда: живёт
+ * минуты и гасится первым же нажатием.
+ */
+export async function createTelegramLink(): Promise<{ url?: string; error?: string }> {
+  const session = await readSession();
+  if (!session) return { error: 'signedOut' };
+  const bot = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '');
+  if (!bot) return { error: 'noBot' };
+  const code = randomBytes(18).toString('base64url');
+  await prisma.$transaction([
+    // Старые неиспользованные коды этого человека — прочь: живой один.
+    prisma.countdown.deleteMany({ where: { key: { startsWith: 'tg-code:' }, label: session.userId } }),
+    prisma.countdown.create({ data: { key: `tg-code:${sha(code)}`, label: session.userId, targetAt: new Date(Date.now() + 15 * 60_000) } })
+  ]);
+  return { url: `https://t.me/${bot}?start=${code}` };
+}
+
+export async function unlinkTelegram(): Promise<{ ok?: boolean; error?: string }> {
+  const session = await readSession();
+  if (!session) return { error: 'signedOut' };
+  await prisma.countdown.deleteMany({ where: { key: `tg-link:${session.userId}` } });
+  revalidatePath('/[locale]/(app)/profile', 'page');
+  return { ok: true };
+}

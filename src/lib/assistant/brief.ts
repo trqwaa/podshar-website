@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { ALL_PLACES, type Place } from '@/lib/navigation';
 import { ZONE } from '@/lib/calendar/scales';
+import { freshSlang } from '@/lib/telegram/slang';
 import type { Locale } from '@/i18n/routing';
 
 const LANGUAGE: Record<Locale, string> = {
@@ -187,6 +188,13 @@ const SLANG: Record<Locale, string | null> = {
   en: null,
   de: null
 };
+
+/** Сленг, который мопс знает и так: бот в телеге не выдаёт его за новый. */
+export const KNOWN_SLANG = new Set(
+  Object.values(SLANG)
+    .flatMap((list) => (list ? list.split(', ') : []))
+    .map((word) => word.replace(/ё/g, 'е'))
+);
 
 /**
  * Мопс в зале — тренер, на остальном сайте — помощник без дневника зала.
@@ -388,10 +396,11 @@ export async function buildBrief({
   /** Сводка вкуса и верх ленты — только на странице кино (`tasteNow`). */
   taste?: string | null;
 }): Promise<Brief> {
-  const [guide, nav, greeting] = await Promise.all([
+  const [guide, nav, greeting, fresh] = await Promise.all([
     getTranslations({ locale, namespace: 'guide' }),
     getTranslations({ locale, namespace: 'nav' }),
-    getTranslations({ locale, namespace: 'greeting' })
+    getTranslations({ locale, namespace: 'greeting' }),
+    SLANG[locale] ? freshSlang() : Promise.resolve([] as string[])
   ]);
 
   // Через `guide(…)`, а не `guide.raw(…)`: каталоги собираются заранее (1.60,
@@ -486,7 +495,12 @@ Lines already written in your voice. This is the target register:
 ${samples}
 
 ${HABITS}
-${SLANG[locale] ? `\nWords they reach for instead of the ordinary ones:\n${SLANG[locale]}\n` : ''}${PHRASES[locale] ? `\nTheir own in-jokes. At most one in a reply, and most replies carry none —\nthey work because they are rare:\n${PHRASES[locale]}\n` : ''}
+${SLANG[locale] ? `\nWords they reach for instead of the ordinary ones:\n${SLANG[locale]}\n` : ''}${
+  fresh.length
+    ? `\nNew words from their group chat in the last few weeks, counted by the Telegram bot:\n${fresh.join(', ')}\n` +
+      'Know them when they come up. Use one only when it lands naturally and you are sure what it means from how they use it; never explain them back, never force them in.\n'
+    : ''
+}${PHRASES[locale] ? `\nTheir own in-jokes. At most one in a reply, and most replies carry none —\nthey work because they are rare:\n${PHRASES[locale]}\n` : ''}
 ${EMOJI}
 
 Wrong, and why:
