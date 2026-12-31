@@ -1,0 +1,191 @@
+/*
+ * Новогодняя неделя (1.82): снег, гирлянда и двор на главной.
+ *
+ * Своим файлом, а не в `globals.css`: праздник временный и лежит одной папкой.
+ * Токены цветов — всё равно там. Движение — только `transform` и `opacity`,
+ * его целиком считает видеокарта: React на снежинки не тратит ни кадра.
+ * `prefers-reduced-motion` гасит общее правило в `globals.css`, а снега при
+ * нём нет вовсе (`Snowfall.tsx`).
+ */
+
+/* ---- Снег ---------------------------------------------------------------- */
+
+/* Над страницей и под мопсом в углу (z-50) и окнами (z-60 и выше): снег
+   ничего не закрывает и не ловит нажатий. */
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+/* В ленте кино трейлер на весь экран — там снег лишний. */
+:global(html[data-cinema-feed]) .snow {
+  display: none;
+}
+
+.flake {
+  position: absolute;
+  top: -24px;
+  left: var(--x);
+  color: rgb(var(--flake));
+  opacity: var(--o);
+  animation: fall var(--t) linear var(--d) infinite;
+  will-change: transform;
+}
+
+.drift {
+  display: block;
+  animation: sway var(--s) ease-in-out var(--d) infinite alternate;
+}
+
+@keyframes fall {
+  to {
+    transform: translate3d(0, calc(100vh + 48px), 0);
+  }
+}
+
+@keyframes sway {
+  from {
+    transform: translateX(calc(var(--a) * -1)) rotate(-40deg);
+  }
+  to {
+    transform: translateX(var(--a)) rotate(140deg);
+  }
+}
+
+/* ---- Гирлянда ------------------------------------------------------------ */
+
+/* Висит на линии под шапкой. Провод и лампочки — маски (плитка 200×36: провод
+   параболой, восемь лампочек, по две на цвет), а краска — токеном под маской:
+   цвет в `data:`-картинке пришлось бы писать числом. Ореол лампочки — та же
+   заливка, только прозрачнее; тени нет. */
+.garland {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 36px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.garland > span {
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--shape) 50% 0 / 200px 36px repeat-x;
+  mask: var(--shape) 50% 0 / 200px 36px repeat-x;
+}
+
+.wire {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='36'%3E%3Cpath d='M0 1Q100 29 200 1' fill='none' stroke='black' stroke-width='1.6'/%3E%3Crect x='10' y='4.0' width='4' height='3.6' rx='.8'/%3E%3Crect x='35' y='9.2' width='4' height='3.6' rx='.8'/%3E%3Crect x='60' y='12.8' width='4' height='3.6' rx='.8'/%3E%3Crect x='85' y='14.6' width='4' height='3.6' rx='.8'/%3E%3Crect x='110' y='14.6' width='4' height='3.6' rx='.8'/%3E%3Crect x='135' y='12.9' width='4' height='3.6' rx='.8'/%3E%3Crect x='160' y='9.4' width='4' height='3.6' rx='.8'/%3E%3Crect x='185' y='4.2' width='4' height='3.6' rx='.8'/%3E%3C/svg%3E");
+  background-color: rgb(var(--fir));
+}
+
+.red {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='36'%3E%3Cellipse cx='12' cy='13.2' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M9.8 7.2C7.0 11.2 8.6 18.2 12 18.8C15.4 18.2 17.0 11.2 14.2 7.2Z'/%3E%3Cellipse cx='112' cy='23.8' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M109.8 17.8C107.0 21.8 108.6 28.8 112 29.4C115.4 28.8 117.0 21.8 114.2 17.8Z'/%3E%3C/svg%3E");
+  background-color: rgb(var(--bulb-red));
+}
+
+.gold {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='36'%3E%3Cellipse cx='37' cy='18.4' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M34.8 12.4C32.0 16.4 33.6 23.4 37 24.0C40.4 23.4 42.0 16.4 39.2 12.4Z'/%3E%3Cellipse cx='137' cy='22.1' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M134.8 16.1C132.0 20.1 133.6 27.1 137 27.7C140.4 27.1 142.0 20.1 139.2 16.1Z'/%3E%3C/svg%3E");
+  background-color: rgb(var(--bulb-gold));
+}
+
+.green {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='36'%3E%3Cellipse cx='62' cy='22.0' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M59.8 16.0C57.0 20.0 58.6 27.0 62 27.6C65.4 27.0 67.0 20.0 64.2 16.0Z'/%3E%3Cellipse cx='162' cy='18.6' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M159.8 12.6C157.0 16.6 158.6 23.6 162 24.2C165.4 23.6 167.0 16.6 164.2 12.6Z'/%3E%3C/svg%3E");
+  background-color: rgb(var(--bulb-green));
+}
+
+.blue {
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='36'%3E%3Cellipse cx='87' cy='23.8' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M84.8 17.8C82.0 21.8 83.6 28.8 87 29.4C90.4 28.8 92.0 21.8 89.2 17.8Z'/%3E%3Cellipse cx='187' cy='13.4' rx='8' ry='9.5' fill-opacity='.2'/%3E%3Cpath d='M184.8 7.4C182.0 11.4 183.6 18.4 187 19.0C190.4 18.4 192.0 11.4 189.2 7.4Z'/%3E%3C/svg%3E");
+  background-color: rgb(var(--bulb-blue));
+}
+
+/* Мигают по очереди, мягко: гирлянда висит неделю на каждой странице, и
+   резкое мигание через час хочется выдрать из розетки. */
+.red,
+.gold,
+.green,
+.blue,
+.bulb {
+  animation: twinkle 3.6s ease-in-out infinite;
+}
+
+.gold {
+  animation-delay: -0.9s;
+}
+
+.green {
+  animation-delay: -1.8s;
+}
+
+.blue {
+  animation-delay: -2.7s;
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.38;
+  }
+}
+
+/* ---- Двор ---------------------------------------------------------------- */
+
+/* Рука с варежкой машет от плеча: точка — в координатах рисунка. */
+.wave {
+  transform-origin: 124px 130px;
+  animation: wave 2.6s ease-in-out infinite;
+}
+
+@keyframes wave {
+  0%,
+  46%,
+  100% {
+    transform: rotate(0deg);
+  }
+  8%,
+  24%,
+  40% {
+    transform: rotate(-9deg);
+  }
+  16%,
+  32% {
+    transform: rotate(9deg);
+  }
+}
+
+/* ---- Итоги года ---------------------------------------------------------- */
+
+/* Снег внутри окна итогов — белый, на тёмном его видно и так. */
+.flurry {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flurry .flake {
+  color: rgb(var(--surface));
+}
+
+/* Полоска слайда заполняется сама и сама же листает дальше: `animationend` на
+   ней и есть таймер. Пауза останавливает её, а с ней и время. */
+.fill {
+  transform-origin: left;
+  animation: fill var(--slide-time) linear both;
+}
+
+.fill[data-paused='true'] {
+  animation-play-state: paused;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}

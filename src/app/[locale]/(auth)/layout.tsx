@@ -4,8 +4,11 @@ import { redirect } from '@/i18n/routing';
 import { SIGNED_OUT, clientMessages } from '@/i18n/client-messages';
 import { PodsharWordmark } from '@/components/PodsharMark';
 import { LocaleSwitcher } from '@/components/LocaleSwitcher';
+import { Garland } from '@/components/festive/Garland';
+import { Snowfall } from '@/components/festive/Snowfall';
 import { readSession } from '@/lib/auth/session';
 import { authConfigured } from '@/lib/auth/config';
+import { isFestive } from '@/lib/festive';
 import { resolveLocale } from '@/lib/locale';
 
 /**
@@ -40,17 +43,22 @@ export default async function AuthLayout({
   // the catalogue" meant handing the whole private site to a stranger.
   const messages = await clientMessages(locale, SIGNED_OUT);
 
+  // Новогодняя неделя (`lib/festive.ts`): снег и гирлянда — и до входа тоже.
+  const festive = isFestive(new Date());
+
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
     <div className="flex min-h-dvh flex-col bg-canvas">
-      <header className="flex items-center justify-between border-b border-rule-soft px-4 py-4 sm:px-6">
+      <header className="relative flex items-center justify-between border-b border-rule-soft px-4 py-4 sm:px-6">
         <PodsharWordmark className="text-xs font-semibold text-ink" />
         <LocaleSwitcher />
+        {festive ? <Garland /> : null}
       </header>
 
       <main className="flex flex-1 items-center justify-center p-4">
         <div className="block-card w-full max-w-md p-6 sm:p-8">{children}</div>
       </main>
+      {festive ? <Snowfall /> : null}
     </div>
     </NextIntlClientProvider>
   );

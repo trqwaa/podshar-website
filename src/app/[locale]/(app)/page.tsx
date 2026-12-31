@@ -11,10 +11,13 @@ import { QuoteCookie } from '@/components/QuoteCookie';
 import { NewsPending, NewsTile } from '@/components/NewsTile';
 import { PersonButton } from '@/components/PersonPeek';
 import { WeatherPending, WeatherTile } from '@/components/WeatherTile';
+import { RecapTile } from '@/components/festive/RecapTile';
+import { WinterYard, type YardWords } from '@/components/festive/WinterYard';
 import { getCurrentMember } from '@/lib/session';
 import { listPresence } from '@/lib/presence';
 import { sharedDayIndex } from '@/lib/day';
 import { captionOf } from '@/lib/epic';
+import { RECAP_YEAR, isFestive, yearTurned } from '@/lib/festive';
 import { resolveLocale } from '@/lib/locale';
 
 /**
@@ -26,6 +29,9 @@ import { resolveLocale } from '@/lib/locale';
  * Must stay coprime with the greeting count — see `VARIANTS` in Greeting.
  */
 const QUOTE_COUNT = 240;
+
+/** Сколько фраз у мопса Деда Мороза в `festive.lines`. */
+const YARD_LINES = 9;
 
 /**
  * The homepage as a bento grid.
@@ -80,17 +86,49 @@ export default async function HomePage({
   const day = sharedDayIndex(now);
   const quote = tQuote(String(day % QUOTE_COUNT));
 
+  // Новогодняя неделя: двор с мопсом Дедом Морозом под реактором.
+  const name = member.displayName.split(' ')[0];
+  const festive = isFestive(now);
+  const yard = festive ? await yardWords(locale, name, yearTurned(now)) : null;
+  const tRecap = festive ? await getTranslations({ locale, namespace: 'recap.tile' }) : null;
+
   return (
     <div className="grid grid-cols-1 content-start gap-3 p-3 sm:gap-4 sm:p-4 md:grid-cols-6">
       {/* Greeting — full width, the only large type on the page */}
       <section className="block-card animate-rise-in flex flex-col justify-center gap-2 px-6 py-10 sm:px-10 sm:py-12 md:col-span-6">
         <p className="ps-label">{t('greetingLabel')}</p>
-        <Greeting locale={locale} name={member.displayName.split(' ')[0]} day={day} />
+        <Greeting locale={locale} name={name} day={day} />
       </section>
 
-      {/* The reactor — the dominant block, as tall as the three beside it */}
-      <section className="block-card animate-rise-in flex items-center justify-center bg-sunk px-4 py-10 [animation-delay:60ms] md:col-span-4 md:row-span-3">
-        <PHButton caption={captionOf(locale, day)} />
+      {/* «Итоги года» — тоже на неделю, строкой под приветствием. */}
+      {tRecap ? (
+        <RecapTile
+          year={RECAP_YEAR}
+          locale={locale}
+          words={{
+            label: tRecap('label', { year: String(RECAP_YEAR) }),
+            title: tRecap('title'),
+            go: tRecap('go'),
+            wait: tRecap('wait'),
+            failed: tRecap('failed')
+          }}
+          className="animate-rise-in [animation-delay:30ms] md:col-span-6"
+        />
+      ) : null}
+
+      {/* The reactor — the dominant block, as tall as the three beside it.
+          In the New Year week the yard stands on its floor: the padding below
+          is the ground for the figures where the block is too narrow for them
+          to stand beside the core. */}
+      <section
+        className={`block-card animate-rise-in relative flex items-center justify-center bg-sunk px-4 pt-10 [animation-delay:60ms] md:col-span-4 md:row-span-3 ${
+          yard ? 'pb-52 sm:pb-60 xl:pb-24' : 'pb-10'
+        }`}
+      >
+        <div className="relative z-10">
+          <PHButton caption={captionOf(locale, day)} />
+        </div>
+        {yard ? <WinterYard words={yard} /> : null}
       </section>
 
       {/* The date, and your own clock beside it.
@@ -180,4 +218,18 @@ export default async function HomePage({
       />
     </div>
   );
+}
+
+/** Слова двора — готовыми строками: каталог праздника в браузер не ездит. */
+async function yardWords(locale: string, name: string, turned: boolean): Promise<YardWords> {
+  const t = await getTranslations({ locale, namespace: 'festive' });
+  const lines = Array.from({ length: YARD_LINES }, (_, i) => t(`lines.${i}`));
+  return {
+    pug: t('pug'),
+    snowOff: t('snowOff'),
+    snowOn: t('snowOn'),
+    saidOff: t('saidOff'),
+    saidOn: t('saidOn'),
+    lines: [turned ? t('year', { name }) : t('eve', { name }), ...lines]
+  };
 }

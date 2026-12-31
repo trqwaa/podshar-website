@@ -11,6 +11,8 @@ import { MotionProvider } from '@/components/MotionProvider';
 import { PatchList } from '@/components/Patches';
 import { CURRENT_VERSION } from '@/lib/patches';
 import { PresenceBeat } from '@/components/Presence';
+import { Garland } from '@/components/festive/Garland';
+import { Snowfall } from '@/components/festive/Snowfall';
 import { VoiceProvider } from '@/components/voice/VoiceProvider';
 import { readSession } from '@/lib/auth/session';
 import { guestModeAllowed } from '@/lib/auth/config';
@@ -19,6 +21,7 @@ import { dayKey } from '@/lib/calendar/scales';
 import { sharedDayIndex } from '@/lib/day';
 import { dailyLineOf, firstLineOf, pressLineOf } from '@/lib/epic';
 import { EPIC_COOKIE, SPLASH_COOKIE } from '@/lib/epic-keys';
+import { isFestive } from '@/lib/festive';
 import { getCurrentMember } from '@/lib/session';
 import { resolveLocale } from '@/lib/locale';
 import { moodAt } from '@/lib/sun';
@@ -72,6 +75,7 @@ export default async function AppLayout({
   // the very first HTML and the site never flashes before it. The PH button's
   // line is the next one along this person's own order of the pool.
   const now = new Date();
+  const festive = isFestive(now);
   const today = dayKey(now);
   const seen = jar.get(SPLASH_COOKIE)?.value;
   const splash =
@@ -106,10 +110,13 @@ export default async function AppLayout({
             patches={<PatchList locale={locale} />}
             telegram={telegramInvite()}
             epic={epic}
+            garland={festive ? <Garland /> : null}
           >
             {children}
           </AppShell>
         </VoiceProvider>
+        {/* Снег новогодней недели — на каждой странице, под окнами. */}
+        {festive ? <Snowfall /> : null}
         {splash ? (
           <DailySplash
             line={splash.line}

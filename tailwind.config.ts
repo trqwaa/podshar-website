@@ -60,6 +60,13 @@ const config: Config = {
         curtain: 'rgb(var(--curtain) / <alpha-value>)',
         'curtain-deep': 'rgb(var(--curtain-deep) / <alpha-value>)',
         'curtain-gold': 'rgb(var(--curtain-gold) / <alpha-value>)',
+        // Новогодняя неделя: снежинки, ёлка, лампочки гирлянды.
+        flake: 'rgb(var(--flake) / <alpha-value>)',
+        fir: 'rgb(var(--fir) / <alpha-value>)',
+        'bulb-red': 'rgb(var(--bulb-red) / <alpha-value>)',
+        'bulb-gold': 'rgb(var(--bulb-gold) / <alpha-value>)',
+        'bulb-green': 'rgb(var(--bulb-green) / <alpha-value>)',
+        'bulb-blue': 'rgb(var(--bulb-blue) / <alpha-value>)',
         // Derived, never hand-typed at call sites.
         'ink-muted': 'rgb(var(--ink) / 0.62)',
         'ink-faint': 'rgb(var(--ink) / 0.34)',
