@@ -103,7 +103,6 @@ export default async function HomePage({
       {/* «Итоги года» — тоже на неделю, строкой под приветствием. */}
       {tRecap ? (
         <RecapTile
-          year={RECAP_YEAR}
           locale={locale}
           words={{
             label: tRecap('label', { year: String(RECAP_YEAR) }),

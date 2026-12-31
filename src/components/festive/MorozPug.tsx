@@ -132,6 +132,7 @@ export function MorozPug({ happy, close = false, className = '' }: { happy: bool
         <path d="M67 206H90V227Q90 233 84 233H60Q53 233 54 226Q56 220 67 219Z" fill={FELT} {...ink} />
         <path d="M123 206H100V227Q100 233 106 233H130Q137 233 136 226Q134 220 123 219Z" fill={FELT} {...ink} />
 
+        <g className={css.breathe}>
         {/* Шуба: запах с опушкой, складки по бокам, узор и кушак. */}
         <path d="M68 118C52 130 46 168 40 208Q95 224 150 208C144 168 138 130 122 118Z" fill={COAT} {...ink} />
         <path d="M68 118C52 130 46 168 40 208Q50 211 60 212.6C57 182 60 150 72 126Z" fill={FOLD} fillOpacity={0.55} />
@@ -165,6 +166,7 @@ export function MorozPug({ happy, close = false, className = '' }: { happy: bool
 
         {/* Воротник. */}
         <path d="M58 112Q52 122 62 129Q95 147 128 129Q138 122 132 112Q95 130 58 112Z" fill={FUR} {...ink} strokeWidth={1.8} />
+        </g>
 
         <g transform="translate(95 86) scale(.96)">
           <g data-part="headM" {...initial.get('headM')}>

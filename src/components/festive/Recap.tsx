@@ -4,21 +4,22 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AnimatePresence, animate, m as motion, useReducedMotion } from 'framer-motion';
 
 import { MemberAvatar } from '@/components/profile/MemberAvatar';
-import type { RecapPayload, RecapSlide, RecapTone } from '@/lib/recap-types';
+import type { RecapPayload, RecapPoster, RecapSlide, RecapTone } from '@/lib/recap-types';
 import css from './festive.module.css';
 import { MorozPug } from './MorozPug';
 import { Flakes } from './Snowfall';
 import { Drifts } from './YardArt';
 
 /**
- * «Итоги года» во весь экран — слайдами, как сторис.
+ * «Итоги года» во весь экран — карточками, как сторис.
  *
- * Листает себя сам, шесть-десять секунд на слайд: сколько на нём читать, столько
- * и стоит. Справа тап — дальше, слева — назад, держишь — пауза; стрелки,
- * пробел и Esc — то же с клавиатуры. Таймер — сама полоска сверху: доехала
- * (`animationend`) — следующий, на паузе стоит и она. Последний слайд ждёт.
+ * Листает себя сам, шесть-десять секунд на карточку: сколько на ней читать,
+ * столько и стоит. Тап справа или свайп влево — дальше, слева или вправо —
+ * назад, держишь — пауза; стрелки, пробел и Esc — то же с клавиатуры. Таймер —
+ * сама полоска сверху: доехала (`animationend`) — следующая, на паузе стоит и
+ * она. Последняя карточка, сводка, ждёт: её скринят.
  *
- * Просили меньше движения — сам не листается и ничего не выезжает: слайды те
+ * Просили меньше движения — сам не листается и ничего не выезжает: карточки те
  * же, листает человек. Числа докручиваются прямо в DOM, а скринридеру отдаётся
  * готовое.
  */
@@ -34,19 +35,22 @@ const TONE: Record<RecapTone, string> = {
 
 /** Держит дольше — это пауза, а не нажатие. */
 const HOLD_MS = 260;
-/** Палец съехал дальше — это прокрутка длинного слайда. */
+/** Палец съехал дальше — это уже не нажатие, а прокрутка длинной карточки. */
 const SLIP = 12;
+/** Увёл вбок дальше — свайп, сколько бы ни держал. */
+const SWIPE = 44;
 
 /** Сколько слайд стоит: пять секунд на заголовок и по чуть-чуть за каждую строку. */
 function secondsOf(slide: RecapSlide): number {
-  const rows = (slide.lines?.length ?? 0) * 1.6 + (slide.bars?.length ?? 0) * 0.7 + (slide.cells?.length ?? 0) * 0.5 + (slide.steps?.length ?? 0) * 0.35 + (slide.awards?.length ?? 0) * 1.3 + (slide.pug ? 1.6 : 0);
+  const rows = (slide.lines?.length ?? 0) * 1.6 + (slide.bars?.length ?? 0) * 0.7 + (slide.steps?.length ?? 0) * 0.35 + (slide.pug ? 1.6 : 0);
   return Math.min(13, 4.6 + rows);
 }
 
 export function Recap({ payload, locale, onClose }: { payload: RecapPayload; locale: string; onClose: () => void }) {
   const { slides, words } = payload;
   const still = Boolean(useReducedMotion());
-  const [at, setAt] = useState(0);
+  // Куда листнули, помнится вместе с карточкой: оттуда она и въезжает.
+  const [{ at, way }, setPlace] = useState({ at: 0, way: 1 });
   // Две паузы порознь: кнопкой — пока не нажмут снова, пальцем — пока держат.
   const [stopped, setStopped] = useState(false);
   const [held, setHeld] = useState(false);
@@ -56,7 +60,7 @@ export function Recap({ payload, locale, onClose }: { payload: RecapPayload; loc
   const last = at === slides.length - 1;
   const paused = stopped || held;
 
-  const go = useCallback((step: number) => setAt((now) => Math.min(slides.length - 1, Math.max(0, now + step))), [slides.length]);
+  const go = useCallback((step: number) => setPlace((now) => ({ at: Math.min(slides.length - 1, Math.max(0, now.at + step)), way: step })), [slides.length]);
 
   // Прокрутка заперта на `html`, фокус внутри окна и из него не выходит.
   useLayoutEffect(() => {
@@ -105,8 +109,10 @@ export function Recap({ payload, locale, onClose }: { payload: RecapPayload; loc
     const start = press.current;
     press.current = null;
     setHeld(false);
-    if (!start || performance.now() - start.at > HOLD_MS) return;
-    if (Math.abs(event.clientX - start.x) > SLIP || Math.abs(event.clientY - start.y) > SLIP) return;
+    if (!start) return;
+    const [dx, dy] = [event.clientX - start.x, event.clientY - start.y];
+    if (Math.abs(dx) > SWIPE && Math.abs(dx) > 1.5 * Math.abs(dy)) return go(dx < 0 ? 1 : -1);
+    if (performance.now() - start.at > HOLD_MS || Math.hypot(dx, dy) > SLIP) return;
     go(event.clientX < window.innerWidth * 0.32 ? -1 : 1);
   };
   const onCancel = () => {
@@ -122,6 +128,7 @@ export function Recap({ payload, locale, onClose }: { payload: RecapPayload; loc
       aria-label={words.dialog}
       tabIndex={-1}
       className="fixed inset-0 z-[80] select-none overflow-hidden bg-ink text-surface outline-none"
+      // Вбок листает окно, а не браузер; вниз — браузер: длинная карточка прокручивается.
       style={{ touchAction: 'pan-y', WebkitTouchCallout: 'none' }}
       onPointerDown={onDown}
       onPointerUp={onUp}
@@ -133,14 +140,21 @@ export function Recap({ payload, locale, onClose }: { payload: RecapPayload; loc
           key={slide.id}
           aria-label={`${at + 1} / ${slides.length}`}
           className={`absolute inset-0 ${TONE[slide.tone]}`}
-          initial={still ? false : { opacity: 0, scale: 1.05 }}
-          animate={{ opacity: 1, scale: 1 }}
+          initial={still ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
           exit={still ? undefined : { opacity: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
         >
           <Shapes turn={at} still={still} />
-          {slide.stage ? <Flakes className={css.flurry} /> : null}
-          <Slide slide={slide} locale={locale} still={still} last={last} words={words} first={at === 0} onAgain={() => setAt(0)} onClose={onClose} />
+          {slide.cover || slide.poster ? <Flakes className={css.flurry} /> : null}
+          <motion.div
+            className="absolute inset-0"
+            initial={still ? false : { x: way * 56 }}
+            animate={{ x: 0 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Slide slide={slide} locale={locale} still={still} hint={words.hint} />
+          </motion.div>
         </motion.section>
       </AnimatePresence>
 
@@ -163,7 +177,11 @@ export function Recap({ payload, locale, onClose }: { payload: RecapPayload; loc
           ))}
         </div>
         <div className="mt-2 flex justify-end gap-1">
-          {still || last ? null : (
+          {last ? (
+            <Round label={words.again} onClick={() => setPlace({ at: 0, way: -1 })}>
+              <path d="M6.2 9.2A7 7 0 1 1 5 13M6 4.8v4.6h4.6" />
+            </Round>
+          ) : still ? null : (
             <Round label={stopped ? words.play : words.pause} onClick={() => setStopped((v) => !v)}>
               {stopped ? <path d="M9 6.5v11l9-5.5z" fill="currentColor" /> : <path d="M9 6.5v11M15 6.5v11" />}
             </Round>
@@ -175,7 +193,12 @@ export function Recap({ payload, locale, onClose }: { payload: RecapPayload; loc
       </div>
 
       {/* Стрелки — тем, у кого мышь или клавиатура; палец листает и так. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-between px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-y-0 sm:items-center sm:px-6 sm:pb-0">
+      <div
+        className={`pointer-events-none absolute inset-x-0 bottom-0 justify-between px-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-y-0 sm:flex sm:items-center sm:px-6 sm:pb-0 ${
+          // На сводке внизу пожелание и мопс: на телефоне стрелке там не место.
+          last ? 'hidden' : 'flex'
+        }`}
+      >
         <Round label={words.prev} onClick={() => go(-1)} hidden={at === 0}>
           <path d="M14.5 5.5 8 12l6.5 6.5" />
         </Round>
@@ -220,174 +243,167 @@ function Shapes({ turn, still }: { turn: number; still: boolean }) {
   );
 }
 
-function Slide({
-  slide,
-  locale,
-  still,
-  first,
-  last,
-  words,
-  onAgain,
-  onClose
-}: {
-  slide: RecapSlide;
-  locale: string;
-  still: boolean;
-  first: boolean;
-  last: boolean;
-  words: RecapPayload['words'];
-  onAgain: () => void;
-  onClose: () => void;
-}) {
-  // Строки въезжают по очереди, сверху вниз.
+type Rise = () => object;
+
+function Slide({ slide, locale, still, hint }: { slide: RecapSlide; locale: string; still: boolean; hint: string }) {
+  // Строки въезжают по очереди, сверху вниз. На сводке их вдвое больше — там чаще.
   let order = 0;
-  const rise = () => {
-    const delay = 0.12 + 0.07 * order++;
+  const gap = slide.poster ? 0.035 : 0.07;
+  const rise: Rise = () => {
+    const delay = 0.12 + gap * order++;
     return still ? {} : { initial: { opacity: 0, y: 26 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] as const } };
   };
 
   return (
-    <div className="absolute inset-0 overflow-y-auto overscroll-contain">
-      {slide.stage ? (
+    <div className="absolute inset-0 touch-pan-y overflow-y-auto overscroll-contain">
+      {slide.cover || slide.poster ? (
         <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[24vh] min-h-[8rem]">
           <Drifts className="h-full w-full" />
         </div>
       ) : null}
-      <div
-        className={`relative mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-20 sm:px-16 sm:pt-24 ${
-          slide.stage ? 'items-center justify-between pb-[4.5vh] text-center' : 'justify-center pb-14 sm:pb-16'
-        }`}
-      >
-        <div>
-          <motion.p {...rise()} className="text-sm font-medium tracking-[0.12em] text-surface/75">
-            {slide.label}
-          </motion.p>
-          {slide.big ? (
-            <motion.p {...rise()} className="mt-1 text-[clamp(4.5rem,24vw,11rem)] font-bold leading-[0.95] tracking-tight">
-              <CountUp value={slide.big.value} text={slide.big.text} locale={locale} still={still} />
+      {slide.poster ? (
+        <Poster slide={slide} poster={slide.poster} rise={rise} />
+      ) : (
+        <div
+          className={`relative mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-20 sm:px-16 sm:pt-24 ${
+            slide.cover ? 'items-center justify-between pb-[max(2vh,env(safe-area-inset-bottom))] text-center' : 'justify-center pb-14 sm:pb-16'
+          }`}
+        >
+          <div>
+            <motion.p {...rise()} className="text-sm font-medium tracking-[0.12em] text-surface/75">
+              {slide.label}
             </motion.p>
-          ) : null}
-          <motion.h2
-            {...rise()}
-            className={
-              slide.big
-                ? 'mt-2 text-[clamp(1.4rem,5.6vw,2.4rem)] font-semibold leading-tight'
-                : 'mt-2 text-[clamp(2.1rem,9vw,4.25rem)] font-bold leading-[1.05] tracking-tight'
-            }
-          >
-            {slide.title}
-          </motion.h2>
-
-          {slide.bars?.length ? (
-            <ul className="mt-5 flex flex-col gap-2.5 sm:mt-8 sm:gap-3">
-              {slide.bars.map((bar, i) => (
-                <motion.li key={bar.label} {...rise()} className="flex items-center gap-3">
-                  {bar.person ? <MemberAvatar preset={bar.person.avatarPreset} displayName={bar.person.name} className="h-9 w-9 text-ink" /> : null}
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-3 text-[0.9375rem] sm:text-base">
-                      <span className="truncate font-semibold">{bar.label}</span>
-                      <span className="shrink-0 tabular-nums text-surface/80">{bar.text}</span>
-                    </span>
-                    <span aria-hidden="true" className="mt-1.5 block h-2 overflow-hidden rounded-full bg-surface/15">
-                      <motion.span
-                        className="block h-full origin-left rounded-full bg-surface"
-                        initial={still ? false : { scaleX: 0 }}
-                        animate={{ scaleX: Math.max(0.015, bar.share) }}
-                        transition={{ duration: 0.9, delay: 0.45 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
-                      />
-                    </span>
-                  </span>
-                </motion.li>
-              ))}
-            </ul>
-          ) : null}
-
-          {slide.steps?.length ? (
-            <ol className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-y-5">
-              {slide.steps.map((step) => (
-                <motion.li key={step.what} {...rise()} className="border-t-2 border-surface/30 pt-2">
-                  <span className="block text-xs tabular-nums text-surface/75">{step.when}</span>
-                  <span className="block text-[1.0625rem] font-semibold leading-snug sm:text-xl">{step.what}</span>
-                </motion.li>
-              ))}
-            </ol>
-          ) : null}
-
-          {slide.cells?.length ? (
-            <ul className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4">
-              {slide.cells.map((c) => (
-                <motion.li key={c.label} {...rise()} className="rounded-block bg-surface/10 px-4 py-4 sm:px-5 sm:py-5">
-                  <span className="block text-3xl font-bold leading-none tracking-tight sm:text-5xl">{c.value}</span>
-                  <span className="mt-2 block text-sm leading-snug text-surface/80 sm:text-base">{c.label}</span>
-                </motion.li>
-              ))}
-            </ul>
-          ) : null}
-
-          {slide.awards?.length ? (
-            <ul className="mt-5 grid gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-4">
-              {slide.awards.map((a) => (
-                <motion.li key={a.person.name} {...rise()} className="flex items-center gap-4 rounded-block bg-surface/10 px-4 py-2.5 sm:px-5 sm:py-5">
-                  <MemberAvatar preset={a.person.avatarPreset} displayName={a.person.name} className="h-12 w-12 text-ink" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm text-surface/75">{a.person.name}</span>
-                    <span className="block text-lg font-bold leading-tight text-curtain-gold sm:text-xl">{a.title}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-surface/80">{a.why}</span>
-                  </span>
-                </motion.li>
-              ))}
-            </ul>
-          ) : null}
-
-          {slide.lines?.length ? (
-            <div className={`mt-5 flex flex-col gap-1.5 sm:mt-7 sm:gap-2 ${slide.stage ? 'items-center' : ''}`}>
-              {slide.lines.map((line) => (
-                <motion.p key={line} {...rise()} className="max-w-[34rem] text-base leading-snug text-surface/85 sm:text-xl">
-                  {line}
-                </motion.p>
-              ))}
-            </div>
-          ) : null}
-
-          {slide.pug ? (
-            <motion.div {...rise()} className="mt-4 flex items-center gap-3 sm:mt-8">
-              <span aria-hidden="true" className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-surface/15 sm:h-16 sm:w-16">
-                <MorozPug happy={false} close className="h-full w-full" />
-              </span>
-              <p className="rounded-block bg-surface px-4 py-2.5 text-[0.9375rem] font-medium leading-snug text-ink sm:text-base">{slide.pug}</p>
-            </motion.div>
-          ) : null}
-        </div>
-
-        {slide.stage ? (
-          <>
-            <motion.div {...rise()} className="flex min-h-0 flex-1 items-end justify-center pt-6">
-              <MorozPug happy={last} className="h-[min(44vh,22rem)] w-auto" />
-            </motion.div>
-            {last ? (
-              <motion.div {...rise()} className="mt-5 flex gap-3">
-                <button
-                  type="button"
-                  onClick={onAgain}
-                  className="min-h-11 rounded border-2 border-fir bg-surface px-5 text-base font-semibold text-fir transition-colors duration-180 hover:bg-sunk"
-                >
-                  {words.again}
-                </button>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="min-h-11 rounded border-2 border-fir bg-fir px-5 text-base font-semibold text-surface transition-colors duration-180 hover:bg-ink"
-                >
-                  {words.done}
-                </button>
-              </motion.div>
-            ) : first ? (
-              <motion.p {...rise()} className="mt-5 max-w-[17rem] text-balance text-sm font-medium leading-snug text-ink/70 sm:max-w-none">
-                {words.hint}
+            {slide.big ? (
+              <motion.p {...rise()} className={`mt-1 font-bold leading-[0.95] tracking-tight ${slide.steps ? 'text-[clamp(3.75rem,18vw,8rem)]' : 'text-[clamp(4.5rem,24vw,11rem)]'}`}>
+                <CountUp value={slide.big.value} text={slide.big.text} locale={locale} still={still} />
               </motion.p>
             ) : null}
-          </>
-        ) : null}
+            <motion.h2
+              {...rise()}
+              className={
+                slide.big
+                  ? 'mt-2 text-[clamp(1.4rem,5.6vw,2.4rem)] font-semibold leading-tight'
+                  : 'mt-2 text-[clamp(2.6rem,12vw,6rem)] font-bold leading-none tracking-tight'
+              }
+            >
+              {slide.title}
+            </motion.h2>
+
+            {slide.bars?.length ? (
+              <ul className="mt-5 flex flex-col gap-2.5 sm:mt-8 sm:gap-3">
+                {slide.bars.map((bar, i) => (
+                  <motion.li key={bar.label} {...rise()} className="flex items-center gap-3">
+                    {bar.person ? <MemberAvatar preset={bar.person.avatarPreset} displayName={bar.person.name} className="h-9 w-9 text-ink" /> : null}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-3 text-[0.9375rem] sm:text-base">
+                        <span className="truncate font-semibold">{bar.label}</span>
+                        <span className="shrink-0 tabular-nums text-surface/80">{bar.text}</span>
+                      </span>
+                      <span aria-hidden="true" className="mt-1.5 block h-2 overflow-hidden rounded-full bg-surface/15">
+                        <motion.span
+                          className="block h-full origin-left rounded-full bg-surface"
+                          initial={still ? false : { scaleX: 0 }}
+                          animate={{ scaleX: Math.max(0.015, bar.share) }}
+                          transition={{ duration: 0.9, delay: 0.45 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
+                        />
+                      </span>
+                    </span>
+                  </motion.li>
+                ))}
+              </ul>
+            ) : null}
+
+            {slide.steps?.length ? (
+              <ol className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:mt-7 sm:grid-cols-3 sm:gap-y-4">
+                {slide.steps.map((step) => (
+                  <motion.li key={step.what} {...rise()} className="border-t-2 border-surface/30 pt-1.5">
+                    <span className="block text-xs tabular-nums text-surface/75">{step.when}</span>
+                    <span className="block text-base font-semibold leading-snug sm:text-xl">{step.what}</span>
+                  </motion.li>
+                ))}
+              </ol>
+            ) : null}
+
+            {slide.lines?.length ? (
+              <div className={`mt-5 flex flex-col gap-1.5 sm:mt-7 sm:gap-2 ${slide.cover ? 'items-center' : ''}`}>
+                {slide.lines.map((line) => (
+                  <motion.p key={line} {...rise()} className="max-w-[34rem] text-base leading-snug text-surface/85 sm:text-xl">
+                    {line}
+                  </motion.p>
+                ))}
+              </div>
+            ) : null}
+
+            {slide.pug ? (
+              <motion.div {...rise()} className="mt-4 flex items-center gap-3 sm:mt-8">
+                <span aria-hidden="true" className="h-14 w-14 shrink-0 overflow-hidden rounded-full bg-surface/15 sm:h-16 sm:w-16">
+                  <MorozPug happy={false} close className="h-full w-full" />
+                </span>
+                <p className="rounded-block bg-surface px-4 py-2.5 text-[0.9375rem] font-medium leading-snug text-ink sm:text-base">{slide.pug}</p>
+              </motion.div>
+            ) : null}
+          </div>
+
+          {slide.cover ? (
+            <>
+              <motion.div {...rise()} className="flex min-h-0 flex-1 items-end justify-center pt-6">
+                <MorozPug happy={false} className="h-[min(44vh,22rem)] w-auto" />
+              </motion.div>
+              <motion.p {...rise()} className="mt-5 max-w-[17rem] text-balance text-sm font-medium leading-snug text-ink/70 sm:max-w-none">
+                {hint}
+              </motion.p>
+            </>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Сводка: всё на одной карточке, чтобы хватило одного скриншота, — числа, титул
+ * каждому, мопс и пожелание. На телефоне заголовок стоит вровень с крестиком:
+ * четверо с титулами и мопс входят в экран без прокрутки.
+ */
+function Poster({ slide, poster, rise }: { slide: RecapSlide; poster: RecapPoster; rise: Rise }) {
+  return (
+    <div className="relative mx-auto flex min-h-full w-full max-w-5xl flex-col px-5 pb-3 pt-8 sm:px-20 sm:pb-6 sm:pt-16">
+      <motion.p {...rise()} className="text-sm font-medium tracking-[0.12em] text-surface/75">
+        {slide.label}
+      </motion.p>
+      <motion.h2 {...rise()} className="text-[clamp(2.4rem,11vw,5.5rem)] font-bold leading-[1.05] tracking-tight">
+        {slide.title}
+      </motion.h2>
+
+      <ul className="mt-3 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-3 lg:grid-cols-6">
+        {poster.cells.map((c) => (
+          <motion.li key={c.label} {...rise()} className="rounded-block bg-surface/10 px-3 py-2.5 sm:px-4 sm:py-4">
+            <span className="block text-2xl font-bold leading-none tracking-tight sm:text-4xl">{c.value}</span>
+            <span className="mt-1.5 block text-xs leading-tight text-surface/80 sm:text-sm">{c.label}</span>
+          </motion.li>
+        ))}
+      </ul>
+
+      <ul className="mt-2 grid gap-1.5 sm:mt-3 sm:grid-cols-2 sm:gap-3">
+        {poster.awards.map((a) => (
+          <motion.li key={a.person.name} {...rise()} className="flex items-center gap-3 rounded-block bg-surface/10 px-3 py-1 sm:px-4 sm:py-3">
+            <MemberAvatar preset={a.person.avatarPreset} displayName={a.person.name} className="h-8 w-8 shrink-0 text-ink sm:h-12 sm:w-12" />
+            <span className="min-w-0">
+              <span className="block truncate text-xs leading-tight text-surface/75 sm:text-sm">{a.person.name}</span>
+              <span className="block truncate text-base font-bold leading-tight text-curtain-gold sm:text-xl">{a.title}</span>
+            </span>
+          </motion.li>
+        ))}
+      </ul>
+
+      <div className="mt-auto flex items-end justify-between gap-3 pt-2">
+        <motion.div {...rise()} className="min-w-0 pb-1 sm:pb-3">
+          {slide.pug ? <p className="w-fit max-w-[22rem] rounded-block border-2 sm:max-w-[30rem] border-ink bg-surface px-3.5 py-2 text-sm font-medium leading-snug text-ink sm:px-4 sm:py-2.5 sm:text-base">{slide.pug}</p> : null}
+          <p className="mt-2 text-xl font-bold leading-tight text-ink sm:text-3xl">{poster.wish}</p>
+        </motion.div>
+        <motion.div {...rise()} className="shrink-0">
+          <MorozPug happy className="h-[min(24vh,11rem)] w-auto sm:h-[min(34vh,17rem)]" />
+        </motion.div>
       </div>
     </div>
   );

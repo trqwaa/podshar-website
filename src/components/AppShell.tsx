@@ -38,8 +38,7 @@ export function AppShell({
   children,
   patches,
   telegram,
-  epic,
-  garland
+  epic
 }: {
   profile: MemberProfile;
   /** Номер последнего патча для строки в шторке — с сервера, см. `PatchesRow`. */
@@ -56,8 +55,6 @@ export function AppShell({
   patches?: React.ReactNode;
   /** The group's Telegram invite for the footer, or nothing — see the (app) layout. */
   telegram?: string;
-  /** Гирлянда новогодней недели, готовая с сервера; вне её — ничего (`lib/festive.ts`). */
-  garland?: React.ReactNode;
 }) {
   const t = useTranslations('home');
   const tPatches = useTranslations('patches');
@@ -229,10 +226,6 @@ export function AppShell({
             </span>
             <PodsharWordmark className="text-xs font-semibold text-ink-muted" />
           </Link>
-
-          {/* Висит на линии шапки и ездит вместе с ней. В кино своя вывеска с
-              бегущими лампочками — вторая гирлянда рядом с ней лишняя. */}
-          {pathname.startsWith('/cinema') ? null : garland}
         </header>
 
         {/* With the drawer open, the page beside it is a way out.

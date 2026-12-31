@@ -16,7 +16,7 @@ const Recap = dynamic(() => import('./Recap').then((m) => m.Recap), { ssr: false
 
 export type RecapTileWords = { label: string; title: string; go: string; wait: string; failed: string };
 
-export function RecapTile({ year, locale, words, className = '' }: { year: number; locale: string; words: RecapTileWords; className?: string }) {
+export function RecapTile({ locale, words, className = '' }: { locale: string; words: RecapTileWords; className?: string }) {
   const [state, setState] = useState<'idle' | 'wait' | 'failed'>('idle');
   const [open, setOpen] = useState<RecapPayload | null>(null);
   const kept = useRef<RecapPayload | null>(null);
@@ -53,23 +53,18 @@ export function RecapTile({ year, locale, words, className = '' }: { year: numbe
         type="button"
         onClick={start}
         aria-busy={state === 'wait'}
-        className={`group relative flex items-center justify-between gap-4 overflow-hidden rounded-block border-2 border-curtain-deep bg-curtain px-6 py-5 text-left text-surface transition-colors duration-drape ease-drape hover:bg-curtain-deep sm:px-10 sm:py-6 ${className}`}
+        className={`group flex items-center justify-between gap-4 rounded-block border-2 border-curtain-deep bg-curtain px-5 py-2.5 text-left text-surface transition-colors duration-drape ease-drape hover:bg-curtain-deep sm:px-10 sm:py-3 ${className}`}
       >
-        {/* Год цифрами во всю плитку — фоном, одной линией. */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-[0.34em] right-[12rem] hidden select-none text-[9rem] font-bold leading-none tracking-tight text-surface/10 transition-transform duration-drape ease-drape group-hover:-translate-y-2 md:block"
-        >
-          {year}
-        </span>
-        <span className="relative min-w-0">
-          <span className="block text-xs font-medium tracking-[0.12em] text-curtain-gold">{words.label}</span>
-          <span className="mt-1.5 block text-xl font-semibold leading-snug sm:text-2xl">{words.title}</span>
-          <span role="status" className={state === 'failed' ? 'mt-1.5 block text-sm text-surface/80' : 'sr-only'}>
+        {/* Одной строкой на любом экране: плитка повыше сталкивала с первого
+            экрана кнопку ПХ на телефоне и мопса во дворе — на ноутбуке. */}
+        <span className="min-w-0 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-4">
+          <span className="block font-semibold text-curtain-gold sm:text-2xl sm:font-bold sm:tracking-tight">{words.label}</span>
+          <span className="hidden text-lg font-medium leading-snug sm:block">{words.title}</span>
+          <span role="status" className={state === 'failed' ? 'mt-1.5 block text-sm text-surface/80 sm:mt-0' : 'sr-only'}>
             {state === 'failed' ? words.failed : ''}
           </span>
         </span>
-        <span className="relative shrink-0 rounded border-2 border-surface/70 px-4 py-2 text-sm font-semibold transition-colors duration-drape ease-drape group-hover:border-surface group-hover:bg-surface group-hover:text-curtain sm:text-base">
+        <span className="shrink-0 rounded border-2 border-surface/70 px-3.5 py-1.5 text-sm font-semibold transition-colors duration-drape ease-drape group-hover:border-surface group-hover:bg-surface group-hover:text-curtain sm:px-4 sm:py-2 sm:text-base">
           {state === 'wait' ? words.wait : words.go}
         </span>
       </button>

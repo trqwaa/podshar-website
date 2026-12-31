@@ -1316,16 +1316,12 @@
       "prev": "Vorherige Folie",
       "pause": "Pause",
       "play": "Weiterlaufen lassen",
-      "again": "nochmal",
-      "done": "schließen",
-      "hint": "rechts weiter, links zurück, halten für pause"
+      "again": "Von vorn",
+      "hint": "tippen, wischen oder pfeiltasten, halten für pause"
     },
     "count": {
       "patches": "{n, plural, one {# update} other {# updates}}",
-      "workouts": "{n, plural, one {# training} other {# trainings}}",
-      "sets": "{n, plural, one {# satz} other {# sätze}}",
-      "matches": "{n, plural, one {# match} other {# matches}}",
-      "ratings": "{n, plural, one {# bewertung} other {# bewertungen}}"
+      "matches": "{n, plural, one {# match} other {# matches}}"
     },
     "cover": {
       "label": "podshar",
@@ -1334,12 +1330,16 @@
     },
     "patches": {
       "label": "updates",
-      "title": "{n, plural, one {update} other {updates}} in vier monaten",
-      "wild": "der wildeste tag war der {date}: {n, plural, one {# update} other {# updates}} am stück"
+      "title": "{n, plural, one {update} other {updates}} in vier monaten"
+    },
+    "wild": {
+      "label": "der wildeste tag",
+      "title": "{n, plural, one {update} other {updates}} an einem tag",
+      "line": "{date}. angefangen bei {from}, aufgehört bei {to}"
     },
     "built": {
       "label": "was wir gebaut haben",
-      "title": "vom mops zum kino",
+      "title": "{n, plural, one {ding} other {dinge}} aus dem nichts, vom mops bis zum kino",
       "pug": "der mops in der ecke",
       "weather": "wetter",
       "calendar": "kalender",
@@ -1353,9 +1353,17 @@
       "bot": "der mops auf telegram",
       "cinema": "kino"
     },
+    "biggest": {
+      "label": "die größten versionen",
+      "title": "{n, plural, one {zeile} other {zeilen}} code in einem update",
+      "gym": "gym",
+      "cinema": "kino",
+      "games": "spiele",
+      "coach": "der mops als trainer"
+    },
     "makers": {
       "label": "wer das war",
-      "title": "die schuldigen",
+      "title": "{n, plural, one {commit} other {commits}}, und das sind die schuldigen",
       "rest": "{names}: die testabteilung. ohne sie wüsste keiner, dass alles kaputt ist"
     },
     "gym": {
@@ -1365,72 +1373,50 @@
       "record": "schwerster satz: {exercise}, {weight} kg × {reps}. {name}",
       "tons": "{n} t"
     },
+    "cinema": {
+      "label": "kino",
+      "title": "{n, plural, one {bewertung} other {bewertungen}} in unserem imdb",
+      "avg": "im schnitt {avg}",
+      "love": "eine zehn von allen: {titles}",
+      "fight": "größter streit: {title}. {a} sagt {high}, {b} sagt {low}"
+    },
     "games": {
       "label": "spiele",
       "title": "{n, plural, one {match} other {matches}} in einem jahr",
       "rate": "{rate}% gewonnen",
       "hours": "das sind mindestens {h, plural, one {# stunde} other {# stunden}}, also {d, plural, one {# tag} other {# tage}} am stück ohne schlaf",
-      "split": "{brawl} in brawl, {dota} in dota",
       "marathon": "rekord an einem tag: {name}, {n, plural, one {# match} other {# matches}}, {date}"
     },
-    "cinema": {
-      "label": "kino",
-      "title": "{n, plural, one {bewertung} other {bewertungen}} in unserem imdb",
-      "avg": "im schnitt {avg}",
-      "poles": "am nettesten: {kind}. am strengsten: {strict}",
-      "love": "eine zehn von allen: {titles}",
-      "fight": "größter streit: {title}. {a} sagt {high}, {b} sagt {low}"
-    },
-    "small": {
-      "label": "kleinkram",
-      "title": "haushalt"
-    },
     "cells": {
-      "events": "{n, plural, one {termin im kalender} other {termine im kalender}}",
-      "notes": "{n, plural, one {zettel am brett} other {zettel am brett}}",
-      "routes": "{n, plural, one {gespeicherte route} other {gespeicherte routen}}",
-      "nights": "{n, plural, one {nacht notiert} other {nächte notiert}}",
-      "meals": "{n, plural, one {essenseintrag} other {essenseinträge}}",
       "patches": "{n, plural, one {update} other {updates}}",
-      "workouts": "{n, plural, one {training} other {trainings}}",
+      "commits": "{n, plural, one {commit} other {commits}}",
+      "built": "neu gebaut",
       "tons": "{n, plural, one {tonne eisen} other {tonnen eisen}}",
-      "matches": "{n, plural, one {match} other {matches}}",
-      "rate": "gewonnen",
-      "ratings": "{n, plural, one {filmbewertung} other {filmbewertungen}}"
-    },
-    "you": {
-      "label": "nur du",
-      "title": "dein jahr, {name}",
-      "quiet": "du hast still dagesessen und zugeschaut. auch eine rolle"
+      "ratings": "{n, plural, one {filmnote} other {filmnoten}}",
+      "matches": "{n, plural, one {match} other {matches}}"
     },
     "titles": {
-      "label": "auszeichnungen",
-      "title": "titel des jahres",
       "hauler": "zugmaschine des jahres",
-      "haulerWhy": "{n} t eisen",
       "builder": "zuständig für updates",
       "critic": "schrecken der drehbuchautoren",
-      "criticWhy": "durchschnitt {avg}",
       "dota": "wohnhaft in dota",
-      "dotaWhy": "{n, plural, one {# match} other {# matches}}, ende nicht in sicht",
       "gamer": "lebt im matchmaking",
       "fan": "filmfreak des jahres",
-      "planner": "ein mensch mit plan",
-      "plannerWhy": "{n, plural, one {# termin im kalender} other {# termine im kalender}}",
-      "lurker": "der schatten von podshar",
-      "lurkerWhy": "hat alles gesehen und nichts gesagt"
+      "lurker": "der schatten von podshar"
     },
-    "end": {
-      "label": "das war's",
-      "title": "frohes neues, {name}",
-      "line": "{next} häufen wir noch mehr an"
+    "summary": {
+      "label": "unterm strich",
+      "title": "podshar {year}",
+      "wish": "frohes neues"
     },
     "pug": {
       "patches": "gleich beim ersten mal richtig? nie gehört",
+      "wild": "und jedes mal: so, das war jetzt wirklich das letzte",
+      "biggest": "gelesen hab nur ich sie. und das auch nur quer",
       "gym": "und in den ersten stock fahrt ihr trotzdem mit dem lift",
-      "games": "so viele matches und immer noch kein aim, verdammte scheiße",
       "cinema": "ihr wart lauter als die filme",
-      "titles": "preise gibt's keine, das ganze scheißbudget ging für die domain drauf"
+      "games": "so viele matches und immer noch kein aim, verdammte scheiße",
+      "summary": "preise gibt's keine, das ganze scheißbudget ging für die domain drauf"
     }
   },
   "people": {

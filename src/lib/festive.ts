@@ -13,10 +13,20 @@ export const FESTIVE = { from: '2026-12-31', to: '2027-01-07' } as const;
 /** За какой год итоги. */
 export const RECAP_YEAR = 2026;
 
+/**
+ * Сегодня по Цюриху. В разработке день можно подменить — `FESTIVE_NOW=2027-01-08`
+ * в `.env.development.local`: посмотреть Новый год заранее и сайт после
+ * праздника. В проде переменная не читается.
+ */
+function today(now: Date): string {
+  const forced = process.env.NODE_ENV === 'production' ? undefined : process.env.FESTIVE_NOW;
+  return forced || dayKey(now);
+}
+
 export function isFestive(now: Date): boolean {
-  const day = dayKey(now);
+  const day = today(now);
   return day >= FESTIVE.from && day <= FESTIVE.to;
 }
 
 /** Новый год уже наступил: до полуночи поздравляют «с наступающим». */
-export const yearTurned = (now: Date) => Number(dayKey(now).slice(0, 4)) > RECAP_YEAR;
+export const yearTurned = (now: Date) => Number(today(now).slice(0, 4)) > RECAP_YEAR;

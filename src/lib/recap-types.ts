@@ -1,5 +1,5 @@
 /**
- * Слайды «итогов года» — то, что едет из `/api/recap` в браузер. Тексты уже
+ * Карточки «итогов года» — то, что едет из `/api/recap` в браузер. Тексты уже
  * готовые, на языке страницы, числа внутри строк расставлены сервером: окно
  * рисует, а не считает. Собирает их `lib/recap.ts`.
  */
@@ -10,6 +10,13 @@ export type RecapCell = { value: string; label: string };
 
 export type RecapTone = 'night' | 'velvet' | 'fir' | 'sky' | 'dusk' | 'wine';
 
+/** Последняя карточка — сводка: все числа, титул каждому и пожелание. Её и скринят. */
+export type RecapPoster = {
+  cells: RecapCell[];
+  awards: { person: RecapPerson; title: string }[];
+  wish: string;
+};
+
 export type RecapSlide = {
   id: string;
   tone: RecapTone;
@@ -19,15 +26,13 @@ export type RecapSlide = {
   title: string;
   lines?: string[];
   bars?: RecapBar[];
-  cells?: RecapCell[];
   /** Что и когда открылось. */
   steps?: { when: string; what: string }[];
-  /** Титулы: кому, какой и за что. */
-  awards?: { person: RecapPerson; title: string; why: string }[];
-  /** Реплика мопса внизу. Мат — только у него: он тут единственный персонаж. */
+  /** Реплика мопса. Мат — только у него: он тут единственный персонаж. */
   pug?: string;
-  /** Мопс в полный рост: обложка и конец. */
-  stage?: boolean;
+  /** Обложка: мопс в полный рост на снегу. */
+  cover?: boolean;
+  poster?: RecapPoster;
 };
 
 export type RecapWords = {
@@ -38,7 +43,6 @@ export type RecapWords = {
   pause: string;
   play: string;
   again: string;
-  done: string;
   hint: string;
 };
 

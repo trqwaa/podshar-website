@@ -43,7 +43,7 @@ function jolt(el: HTMLElement | null, poses: string[], ms: number) {
 }
 
 export function WinterYard({ words }: { words: YardWords }) {
-  const snow = useSnow();
+  const snow = useSnow() !== false;
   const [said, setSaid] = useState<{ who: 'pug' | 'snowman'; text: string } | null>(null);
   const [happy, setHappy] = useState(false);
   const pug = useRef<HTMLSpanElement>(null);
@@ -99,11 +99,12 @@ export function WinterYard({ words }: { words: YardWords }) {
   return (
     <>
       {/* Сугробы — под реактором, фигуры — над ним: кольцо от нажатия уходит за мопса. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-28 overflow-hidden rounded-b-[0.7rem] lg:h-32">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-0 h-28 overflow-hidden rounded-b-[0.7rem] lg:h-32 xl:h-56">
         <Drifts className="h-full w-full" />
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-0 items-end justify-between px-2 pb-3 sm:px-4 lg:px-6">
+      {/* На широком экране двор — поле: фигуры стоят выше, чтобы мопса было видно без прокрутки. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-0 items-end justify-between px-2 pb-3 sm:px-4 lg:px-6 xl:bottom-20">
         <div className="relative flex items-end">
           <Fir className="absolute bottom-3 left-0 h-[9.5rem] w-auto sm:h-48 lg:h-60" />
           <button
@@ -149,7 +150,7 @@ function Bubble({ text, className, tail }: { text: string; className: string; ta
     <span
       key={text}
       aria-hidden="true"
-      className={`absolute bottom-full mb-2 block w-max max-w-[15rem] animate-rise-in rounded-block border-2 border-ink bg-surface px-4 py-2.5 text-[0.9375rem] font-medium leading-snug text-ink sm:max-w-[18rem] ${className}`}
+      className={`absolute bottom-full mb-2 block w-max max-w-[15rem] animate-rise-in rounded-block border-2 border-ink bg-surface px-4 py-2.5 text-[0.9375rem] font-medium leading-snug text-ink sm:max-w-[18rem] xl:max-w-[15.5rem] ${className}`}
     >
       {text}
       <span className={`absolute -bottom-[9px] h-4 w-4 rotate-45 border-b-2 border-r-2 border-ink bg-surface ${tail}`} />

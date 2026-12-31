@@ -36,5 +36,5 @@ function subscribe(changed: () => void) {
   return () => window.removeEventListener(EVENT, changed);
 }
 
-/** На сервере — «идёт»: снежинок в HTML всё равно нет, их рисует браузер. */
-export const useSnow = () => useSyncExternalStore(subscribe, read, () => true);
+/** На сервере — `null`, «ещё не знаем»: выключивший не должен видеть вспышку снега. */
+export const useSnow = (): boolean | null => useSyncExternalStore<boolean | null>(subscribe, read, () => null);

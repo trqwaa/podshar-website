@@ -1316,16 +1316,12 @@
       "prev": "Previous slide",
       "pause": "Pause",
       "play": "Resume",
-      "again": "again",
-      "done": "close",
-      "hint": "tap right for next, left for back, hold to pause"
+      "again": "Start over",
+      "hint": "tap, swipe or use the arrows, hold to pause"
     },
     "count": {
       "patches": "{n, plural, one {# update} other {# updates}}",
-      "workouts": "{n, plural, one {# workout} other {# workouts}}",
-      "sets": "{n, plural, one {# set} other {# sets}}",
-      "matches": "{n, plural, one {# match} other {# matches}}",
-      "ratings": "{n, plural, one {# rating} other {# ratings}}"
+      "matches": "{n, plural, one {# match} other {# matches}}"
     },
     "cover": {
       "label": "podshar",
@@ -1334,12 +1330,16 @@
     },
     "patches": {
       "label": "updates",
-      "title": "{n, plural, one {update} other {updates}} in four months",
-      "wild": "the wildest day was {date}: {n, plural, one {# update} other {# updates}} in one go"
+      "title": "{n, plural, one {update} other {updates}} in four months"
+    },
+    "wild": {
+      "label": "the wildest day",
+      "title": "{n, plural, one {update} other {updates}} in one day",
+      "line": "{date}. started on {from}, finished on {to}"
     },
     "built": {
       "label": "what we built",
-      "title": "from a pug to a cinema",
+      "title": "{n, plural, one {thing} other {things}} from scratch, from a pug to a cinema",
       "pug": "the pug in the corner",
       "weather": "weather",
       "calendar": "calendar",
@@ -1353,9 +1353,17 @@
       "bot": "the pug on telegram",
       "cinema": "cinema"
     },
+    "biggest": {
+      "label": "the biggest releases",
+      "title": "{n, plural, one {line} other {lines}} of code in one update",
+      "gym": "gym",
+      "cinema": "cinema",
+      "games": "games",
+      "coach": "the pug as a coach"
+    },
     "makers": {
       "label": "who did this",
-      "title": "the culprits",
+      "title": "{n, plural, one {commit} other {commits}}, and here are the culprits",
       "rest": "{names}: quality control. without them nobody would know it was broken"
     },
     "gym": {
@@ -1365,72 +1373,50 @@
       "record": "heaviest set: {exercise}, {weight} kg for {reps}. {name}",
       "tons": "{n} t"
     },
+    "cinema": {
+      "label": "cinema",
+      "title": "{n, plural, one {rating} other {ratings}} in our own imdb",
+      "avg": "{avg} on average",
+      "love": "a ten from everyone: {titles}",
+      "fight": "biggest fight: {title}. {a} says {high}, {b} says {low}"
+    },
     "games": {
       "label": "games",
       "title": "{n, plural, one {match} other {matches}} this year",
       "rate": "{rate}% won",
       "hours": "that's at least {h, plural, one {# hour} other {# hours}}, or {d, plural, one {# day} other {# days}} straight with no sleep",
-      "split": "{brawl} in brawl, {dota} in dota",
       "marathon": "most in one day: {name}, {n, plural, one {# match} other {# matches}}, {date}"
     },
-    "cinema": {
-      "label": "cinema",
-      "title": "{n, plural, one {rating} other {ratings}} in our own imdb",
-      "avg": "{avg} on average",
-      "poles": "kindest: {kind}. harshest: {strict}",
-      "love": "a ten from everyone: {titles}",
-      "fight": "biggest fight: {title}. {a} says {high}, {b} says {low}"
-    },
-    "small": {
-      "label": "small stuff",
-      "title": "housekeeping"
-    },
     "cells": {
-      "events": "{n, plural, one {calendar event} other {calendar events}}",
-      "notes": "{n, plural, one {note on the board} other {notes on the board}}",
-      "routes": "{n, plural, one {saved route} other {saved routes}}",
-      "nights": "{n, plural, one {night logged} other {nights logged}}",
-      "meals": "{n, plural, one {food entry} other {food entries}}",
       "patches": "{n, plural, one {update} other {updates}}",
-      "workouts": "{n, plural, one {workout} other {workouts}}",
+      "commits": "{n, plural, one {commit} other {commits}}",
+      "built": "from scratch",
       "tons": "{n, plural, one {tonne of iron} other {tonnes of iron}}",
-      "matches": "{n, plural, one {match} other {matches}}",
-      "rate": "won",
-      "ratings": "{n, plural, one {film rating} other {film ratings}}"
-    },
-    "you": {
-      "label": "just you",
-      "title": "your year, {name}",
-      "quiet": "you sat here quietly and watched. that's a role too"
+      "ratings": "{n, plural, one {film rating} other {film ratings}}",
+      "matches": "{n, plural, one {match} other {matches}}"
     },
     "titles": {
-      "label": "awards",
-      "title": "titles of the year",
       "hauler": "hauler of the year",
-      "haulerWhy": "{n} t of iron",
       "builder": "head of updates",
       "critic": "terror of screenwriters",
-      "criticWhy": "average rating {avg}",
       "dota": "resident of dota",
-      "dotaWhy": "{n, plural, one {# match} other {# matches}}, and there will be more",
       "gamer": "lives in matchmaking",
       "fan": "film buff of the year",
-      "planner": "person with a plan",
-      "plannerWhy": "{n, plural, one {# calendar event} other {# calendar events}}",
-      "lurker": "shadow of podshar",
-      "lurkerWhy": "saw everything, pretended not to"
+      "lurker": "shadow of podshar"
     },
-    "end": {
-      "label": "that's it",
-      "title": "happy new year, {name}",
-      "line": "we'll pile up more in {next}"
+    "summary": {
+      "label": "all in all",
+      "title": "podshar {year}",
+      "wish": "happy new year"
     },
     "pug": {
       "patches": "getting it right the first time? never heard of it",
+      "wild": "and every single time: okay, this one's the last",
+      "biggest": "nobody read them but me. and i skimmed",
       "gym": "and you still take the lift to the second floor",
-      "games": "all those matches and still no aim, for fuck's sake",
       "cinema": "you lot were louder than the films",
-      "titles": "no prizes, we blew the whole fucking budget on the domain"
+      "games": "all those matches and still no aim, for fuck's sake",
+      "summary": "no prizes, we blew the whole fucking budget on the domain"
     }
   },
   "people": {

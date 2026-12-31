@@ -2,17 +2,17 @@
  * Новогодняя неделя (1.82): снег, гирлянда и двор на главной.
  *
  * Своим файлом, а не в `globals.css`: праздник временный и лежит одной папкой.
- * Токены цветов — всё равно там. Движение — только `transform` и `opacity`,
- * его целиком считает видеокарта: React на снежинки не тратит ни кадра.
- * `prefers-reduced-motion` гасит общее правило в `globals.css`, а снега при
- * нём нет вовсе (`Snowfall.tsx`).
+ * Токены цветов — всё равно там, и кадры снега тоже: они общие с айсбергом.
+ * Движение — только `transform` и `opacity`. `prefers-reduced-motion` гасит
+ * общее правило в `globals.css`, а снега при нём нет вовсе.
  */
 
 /* ---- Снег ---------------------------------------------------------------- */
 
 /* Над страницей и под мопсом в углу (z-50) и окнами (z-60 и выше): снег
-   ничего не закрывает и не ловит нажатий. */
+   ничего не закрывает и не ловит нажатий. Слои и их кадры — `Snowfall.tsx`. */
 .snow {
+  --snow: var(--flake);
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -26,33 +26,14 @@
   display: none;
 }
 
-.flake {
-  position: absolute;
-  top: -24px;
-  left: var(--x);
-  color: rgb(var(--flake));
-  opacity: var(--o);
-  animation: fall var(--t) linear var(--d) infinite;
-  will-change: transform;
+.flakes {
+  background-color: rgb(var(--snow));
 }
 
-.drift {
-  display: block;
-  animation: sway var(--s) ease-in-out var(--d) infinite alternate;
-}
-
-@keyframes fall {
-  to {
-    transform: translate3d(0, calc(100vh + 48px), 0);
-  }
-}
-
-@keyframes sway {
-  from {
-    transform: translateX(calc(var(--a) * -1)) rotate(-40deg);
-  }
-  to {
-    transform: translateX(var(--a)) rotate(140deg);
+@media (prefers-reduced-motion: reduce) {
+  .snow,
+  .flurry {
+    display: none;
   }
 }
 
@@ -68,6 +49,14 @@
   height: 36px;
   overflow: hidden;
   pointer-events: none;
+  transform-origin: top;
+  animation: hang 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hang {
+  from {
+    transform: scaleY(0);
+  }
 }
 
 .garland > span {
@@ -136,6 +125,19 @@
 
 /* ---- Двор ---------------------------------------------------------------- */
 
+/* Дышит: грудь поднимается на полтора пикселя от валенок. Голова качается и
+   моргает сама (`moodFrame`). */
+.breathe {
+  transform-origin: 95px 232px;
+  animation: breathe 2.1s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    transform: scale(1.01, 1.013);
+  }
+}
+
 /* Рука с варежкой машет от плеча: точка — в координатах рисунка. */
 .wave {
   transform-origin: 124px 130px;
@@ -163,14 +165,11 @@
 
 /* Снег внутри окна итогов — белый, на тёмном его видно и так. */
 .flurry {
+  --snow: var(--surface);
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-}
-
-.flurry .flake {
-  color: rgb(var(--surface));
 }
 
 /* Полоска слайда заполняется сама и сама же листает дальше: `animationend` на
