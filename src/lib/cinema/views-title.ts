@@ -3,11 +3,11 @@ import 'server-only';
 import type { Locale } from '@/i18n/routing';
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
-import { cinemaMembers, searchCatalog } from './catalog';
+import { CARD, cinemaMembers, searchCatalog } from './catalog';
 import { isSeriesKind, typeOf } from './genres';
 import { details, refKey, searchMany, tmdbConfigured } from './tmdb';
 import type { FoundLine, RateState, TitleInfo } from './types';
-import { CARD, LINE, localName, localOverview, namesFor, podsharOf, shortNames } from './views';
+import { LINE, localName, localOverview, namesFor, podsharOf, shortNames } from './views';
 
 /**
  * Что нужно окнам раздела: окно оценки (`rateStateFor`), поиск «найти и

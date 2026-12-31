@@ -5,8 +5,8 @@ import { cache } from 'react';
 import type { Locale } from '@/i18n/routing';
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
-import { catalogNow, cinemaMembers, marksNow, seasonCounts, type CinemaMember } from './catalog';
-import { recommend, type Mark, type RecommendInput, type Suggestion } from './engine';
+import { cardRows, catalogNow, cinemaMembers, marksNow, seasonCounts, type CinemaMember } from './catalog';
+import { feedOf, type Mark, type Suggestion } from './engine';
 import { isSeriesKind, typeOf, type TitleType } from './genres';
 import { tasteStats } from './taste';
 import type { Card, CardReason, ImportHistory, ProfileView, TitleLine } from './types';
@@ -49,30 +49,6 @@ export function localOverview(overviews: unknown, locale: Locale): string | null
   return o[locale] ?? o.en ?? (locale === 'uk' ? o.ru : undefined) ?? null;
 }
 
-export const CARD = {
-  id: true,
-  title: true,
-  originalTitle: true,
-  names: true,
-  overviews: true,
-  year: true,
-  kind: true,
-  genres: true,
-  directors: true,
-  writers: true,
-  cast: true,
-  countries: true,
-  language: true,
-  runtime: true,
-  seasons: true,
-  posterPath: true,
-  backdropPath: true,
-  trailers: true,
-  imdbRating: true,
-  imdbVotes: true,
-  tmdbRating: true
-} as const;
-
 /**
  * Как звать человека в строке: по первому слову имени. Совпало первое слово у
  * двоих — целиком, иначе «тест 10 · тест 9» не разобрать, кто есть кто.
@@ -96,8 +72,7 @@ export function podsharOf(titleId: string, marks: readonly Mark[], names: Map<st
 export async function cardsOf(picks: Suggestion[], locale: Locale, marks: readonly Mark[], members: CinemaMember[], nameLocale: Locale = locale): Promise<Card[]> {
   if (picks.length === 0) return [];
   const anchors = picks.flatMap((p) => p.reasons.flatMap((r) => (r.kind === 'anchor' || r.kind === 'audience' ? [r.titleId] : [])));
-  const rows = await prisma.cinemaTitle.findMany({ where: { id: { in: [...new Set([...picks.map((p) => p.id), ...anchors])] } }, select: CARD });
-  const byId = new Map(rows.map((r) => [r.id, r]));
+  const byId = await cardRows([...picks.map((p) => p.id), ...anchors]);
   const names = shortNames(members);
 
   return picks.flatMap((pick) => {
@@ -149,22 +124,12 @@ export async function cardsOf(picks: Suggestion[], locale: Locale, marks: readon
 /** Сколько карточек отдавать за раз: на экране одна, следующие — уже без ожидания. */
 export const FEED_SIZE = 10;
 
-export async function feedFor(
-  userId: string,
-  locale: Locale,
-  options: Pick<RecommendInput, 'shown' | 'filter'> & { count?: number } = {}
-): Promise<Card[]> {
+/** Очередь ленты. `ahead` — что уже стоит на экране и дальше: не повторять. */
+export async function feedFor(userId: string, locale: Locale, { ahead = [], count = FEED_SIZE }: { ahead?: readonly string[]; count?: number } = {}): Promise<Card[]> {
   if (!authConfigured()) return [];
   const [catalog, marks, members] = await Promise.all([catalogNow(), marksNow(), cinemaMembers()]);
-  const picks = recommend(catalog, {
-    userId,
-    marks,
-    now: Date.now(),
-    count: options.count ?? FEED_SIZE,
-    shown: options.shown,
-    filter: options.filter
-  });
-  return cardsOf(picks, locale, marks, members, await namesFor(userId, locale));
+  const { list } = feedOf(catalog, { userId, marks, now: Date.now(), count, shown: ahead, feed: true });
+  return cardsOf(list, locale, marks, members, await namesFor(userId, locale));
 }
 
 export const LINE = { id: true, title: true, names: true, year: true, kind: true, genres: true, language: true, countries: true, originalTitle: true, posterPath: true } as const;

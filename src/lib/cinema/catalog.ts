@@ -4,10 +4,12 @@ import { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/db';
 import { authConfigured } from '@/lib/auth/config';
-import { buildCatalog, ratingStats, type Catalog, type Features, type Mark, type Reaction } from './engine';
+import { SKIP_DAYS, buildCatalog, ratingStats, wantedRefs, type Catalog, type Features, type Mark, type Reaction } from './engine';
 import { isSeriesKind, matchKeyOf, type Kind } from './genres';
 import type { ImportRow, ImportSource } from './parse';
+import { addPoints, isSilent } from './points';
 import { details, findByImdb, mapLimit, refKey, searchByTitle, tmdbConfigured, type TmdbRef, type TmdbTitle } from './tmdb';
+import type { View } from './wire';
 
 /**
  * Каталог кино в базе: чтение для рекомендателя, запись импорта и ленты.
@@ -41,7 +43,8 @@ const FEATURES = {
   tmdbVotes: true,
   tmdbKind: true,
   tmdbId: true,
-  recs: true
+  recs: true,
+  updatedAt: true
 } satisfies Prisma.CinemaTitleSelect;
 
 type FeatureRow = Prisma.CinemaTitleGetPayload<{ select: typeof FEATURES }>;
@@ -52,40 +55,123 @@ const toFeatures = (row: FeatureRow): Features => ({
 });
 
 /**
- * Признаки всего каталога — в памяти процесса, пока каталог не менялся.
+ * Каталог и метки — в памяти процесса, из базы — только то, что изменилось.
  *
- * Лента зовёт рекомендатель на каждое действие, а каталог — тысячи строк со
- * словами и людьми. Тянуть их из базы на каждый свайп — мегабайты зря: штамп
- * «сколько строк и когда последняя правка» — одна строка, и только если он
- * сдвинулся, признаки читаются заново. Описаний на четырёх языках здесь нет —
- * их читает только карточка, по двенадцать за раз.
+ * Лента зовёт рекомендатель каждые несколько карточек, и в это же время
+ * каталог растёт (`stockFor`), а метки пишутся. Перечитывать всё на каждую
+ * правку — мегабайты из базы за вечер, поэтому берутся строки, правленные с
+ * прошлого раза, с нахлёстом `OVERLAP_MS`: часы у базы и у функции свои, и
+ * строка могла доехать позже соседней. Удаление так не увидеть — его выдаёт
+ * счёт строк: не сошёлся — читается всё заново.
  */
-let cached: { stamp: string; catalog: Catalog } | null = null;
+const OVERLAP_MS = 60_000;
 
+type Memory<Row> = { rows: Map<string, Row>; at: number };
+
+async function refreshed<Row extends { updatedAt: Date }>(
+  memory: Memory<Row> | null,
+  keyOf: (row: Row) => string,
+  read: (since: Date | null) => Promise<Row[]>,
+  count: () => Promise<number>
+): Promise<{ memory: Memory<Row>; changed: Row[] | 'all' }> {
+  const newest = (rows: Iterable<Row>, from: number) => {
+    let at = from;
+    for (const row of rows) at = Math.max(at, row.updatedAt.getTime());
+    return at;
+  };
+  if (memory) {
+    const [delta, n] = await Promise.all([read(new Date(memory.at - OVERLAP_MS)), count()]);
+    const changed = delta.filter((row) => memory.rows.get(keyOf(row))?.updatedAt.getTime() !== row.updatedAt.getTime());
+    if (changed.length === 0 && memory.rows.size === n) return { memory, changed: [] };
+    // Новая карта, а не правка старой: ею ещё может считать соседний запрос.
+    const rows = new Map(memory.rows);
+    for (const row of changed) rows.set(keyOf(row), row);
+    if (rows.size === n) return { memory: { rows, at: newest(changed, memory.at) }, changed };
+  }
+  const all = await read(null);
+  return { memory: { rows: new Map(all.map((row) => [keyOf(row), row])), at: newest(all, 0) }, changed: 'all' };
+}
+
+let titlesSeen: Memory<FeatureRow> | null = null;
+let built: { from: Memory<FeatureRow>; catalog: Catalog } | null = null;
+
+/** Признаки всего каталога. Описаний на четырёх языках здесь нет — их читает только карточка (`cardRows`). */
 export async function catalogNow(): Promise<Catalog> {
   if (!authConfigured()) return buildCatalog([]);
-  const [row] = await prisma.$queryRaw<{ n: number; at: Date | null }[]>`
-    SELECT count(*)::int AS n, max("updatedAt") AS at FROM cinema_titles`;
-  const stamp = `${row?.n ?? 0}:${row?.at?.getTime() ?? 0}`;
-  if (cached?.stamp === stamp) return cached.catalog;
-  const rows = await prisma.cinemaTitle.findMany({ select: FEATURES });
-  const catalog = buildCatalog(rows.map(toFeatures));
-  cached = { stamp, catalog };
-  return catalog;
+  const { memory, changed } = await refreshed(
+    titlesSeen,
+    (row) => row.id,
+    (since) => prisma.cinemaTitle.findMany({ where: since ? { updatedAt: { gte: since } } : undefined, select: FEATURES }),
+    () => prisma.cinemaTitle.count()
+  );
+  titlesSeen = memory;
+  if (changed === 'all') cards.clear();
+  else for (const row of changed) cards.delete(row.id);
+  if (built?.from !== memory) built = { from: memory, catalog: buildCatalog([...memory.rows.values()].map(toFeatures)) };
+  return built.catalog;
 }
+
+const MARK = { userId: true, titleId: true, rating: true, watched: true, want: true, reaction: true, reactedAt: true, shownAt: true, shows: true, updatedAt: true } as const;
+type MarkRow = Prisma.CinemaMarkGetPayload<{ select: typeof MARK }>;
+let marksSeen: Memory<MarkRow> | null = null;
 
 /** Метки всех троих — узко, только то, что нужно рекомендателю. */
 export async function marksNow(): Promise<Mark[]> {
   if (!authConfigured()) return [];
-  const rows = await prisma.cinemaMark.findMany({
-    select: { userId: true, titleId: true, rating: true, watched: true, want: true, reaction: true, reactedAt: true, shownAt: true, shows: true }
-  });
-  return rows.map((m) => ({
+  const { memory } = await refreshed(
+    marksSeen,
+    (row) => `${row.userId}:${row.titleId}`,
+    (since) => prisma.cinemaMark.findMany({ where: since ? { updatedAt: { gte: since } } : undefined, select: MARK }),
+    () => prisma.cinemaMark.count()
+  );
+  marksSeen = memory;
+  return Array.from(memory.rows.values(), ({ updatedAt: _, ...m }) => ({
     ...m,
     reaction: (m.reaction as Reaction | null) ?? null,
     reactedAt: m.reactedAt?.getTime() ?? null,
     shownAt: m.shownAt?.getTime() ?? null
   }));
+}
+
+/** Что показывает карточка ленты. */
+export const CARD = {
+  id: true,
+  title: true,
+  originalTitle: true,
+  names: true,
+  overviews: true,
+  year: true,
+  kind: true,
+  genres: true,
+  directors: true,
+  writers: true,
+  cast: true,
+  countries: true,
+  language: true,
+  runtime: true,
+  seasons: true,
+  posterPath: true,
+  backdropPath: true,
+  trailers: true,
+  imdbRating: true,
+  imdbVotes: true,
+  tmdbRating: true
+} as const;
+export type CardRow = Prisma.CinemaTitleGetPayload<{ select: typeof CARD }>;
+const cards = new Map<string, CardRow>();
+
+/**
+ * Строки карточек — тоже из памяти. Хвост ленты пересчитывается каждые
+ * несколько карточек и наполовину состоит из тех же тайтлов, а строка с
+ * описаниями на четырёх языках — три килобайта. Правка тайтла выбивает его
+ * отсюда в `catalogNow`, поэтому звать после него.
+ */
+export async function cardRows(ids: string[]): Promise<Map<string, CardRow>> {
+  const missing = [...new Set(ids)].filter((id) => !cards.has(id));
+  if (missing.length) {
+    for (const row of await prisma.cinemaTitle.findMany({ where: { id: { in: missing } }, select: CARD })) cards.set(row.id, row);
+  }
+  return new Map(ids.flatMap((id) => (cards.has(id) ? [[id, cards.get(id) as CardRow]] : [])));
 }
 
 export type CinemaMember = { id: string; handle: string; displayName: string };
@@ -155,6 +241,50 @@ export async function markFor(userId: string, titleId: string, action: MarkActio
     create,
     update: { ...data, source }
   });
+}
+
+/**
+ * Показы ленты с тихими баллами (`points.ts`) — одной записью на всю пачку:
+ * лента копит их по несколько карточек. Явное — оценку, «хочу», «смотрел»,
+ * «зашло», «не зашло» и свежее «мимо» — баллы не трогают ни здесь, ни в самом
+ * SQL: пока пачка ехала, человек мог нажать кнопку.
+ */
+export async function recordViews(userId: string, views: readonly View[], source = 'feed'): Promise<number> {
+  const points = new Map<string, number>();
+  // Дважды в одной пачке (вернулся к карточке) — складываем, место — последнее.
+  for (const v of views) {
+    const before = points.get(v.id) ?? 0;
+    points.delete(v.id);
+    points.set(v.id, before + v.points);
+  }
+  const ids = [...points.keys()];
+  if (ids.length === 0) return 0;
+  const now = Date.now();
+  // «Мимо» вышло из силы — тайтл снова в ленте, и баллы пишутся поверх.
+  const expired = new Date(now - SKIP_DAYS * 86_400_000);
+  const known = new Map(
+    (await prisma.cinemaMark.findMany({ where: { userId, titleId: { in: ids } }, select: { titleId: true, reaction: true, reactedAt: true } })).map((m) => [m.titleId, m])
+  );
+  const rows = ids.map((id, k) => {
+    const m = known.get(id);
+    const over = m?.reaction === 'skip' && (m.reactedAt?.getTime() ?? 0) < expired.getTime();
+    // Время — по порядку просмотра: заход восстанавливается по нему.
+    return { id, reaction: addPoints(over ? 'pass2' : m?.reaction, points.get(id) as number), at: new Date(now - (ids.length - 1 - k)).toISOString() };
+  });
+  return prisma.$executeRaw`
+    INSERT INTO cinema_marks ("userId", "titleId", reaction, "shownAt", shows, source, "updatedAt")
+    SELECT ${userId}, t.id, r.reaction, r.at::timestamp, 1, ${source}, now()
+    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id text, reaction text, at text)
+    JOIN cinema_titles t ON t.id = r.id
+    ON CONFLICT ("userId", "titleId") DO UPDATE SET
+      reaction = CASE
+        WHEN cinema_marks.rating IS NOT NULL OR cinema_marks.watched OR cinema_marks.want
+          OR cinema_marks.reaction IN ('like', 'dislike')
+          OR (cinema_marks.reaction = 'skip' AND cinema_marks."reactedAt" > ${expired.toISOString()}::timestamp)
+        THEN cinema_marks.reaction ELSE EXCLUDED.reaction END,
+      "shownAt" = EXCLUDED."shownAt",
+      shows = cinema_marks.shows + 1,
+      "updatedAt" = now()`;
 }
 
 /**
@@ -576,7 +706,8 @@ export async function mergeTitles(fromId: string, intoId: string) {
           ratedAt: newer.ratedAt ?? other.ratedAt ?? m.ratedAt,
           watched,
           want: !watched && (m.want || other.want),
-          reaction: other.reaction ?? m.reaction,
+          // Сказанное явно сильнее тихих баллов, с какой бы стороны ни пришло.
+          reaction: other.reaction && !isSilent(other.reaction) ? other.reaction : m.reaction && !isSilent(m.reaction) ? m.reaction : (other.reaction ?? m.reaction),
           reactedAt: other.reactedAt ?? m.reactedAt,
           shows: m.shows + other.shows,
           shownAt: [m.shownAt, other.shownAt].filter(Boolean).sort((a, b) => b!.getTime() - a!.getTime())[0] ?? null
@@ -656,12 +787,17 @@ const parseRef = (key: string): TmdbRef | null => {
   return m ? { kind: m[1] === 'm' ? 'movie' : 'tv', id: Number(m[2]) } : null;
 };
 
+/** Номера, по которым уже ходили и тайтла не вышло: удалён у TMDB или склеился с другим. */
+const tried = new Set<string>();
+
 /** Завести тайтлы по номерам TMDB целиком, с людьми и переводами. */
 async function addByRefs(keys: string[], source: string): Promise<number> {
   const found = await mapLimit(keys, 6, async (key) => {
     const ref = parseRef(key);
     try {
-      return ref ? await details(ref) : null;
+      const title = ref ? await details(ref) : null;
+      tried.add(key);
+      return title;
     } catch (error) {
       console.warn('[podshar] cinema neighbour:', key, error instanceof Error ? error.message : error);
       return null;
@@ -698,6 +834,32 @@ async function addTmdbTitle(d: TmdbTitle, source: string): Promise<string | null
     select: { id: true }
   });
   return created.id;
+}
+
+/** Больше этого каталог сам не растёт: признаки всех тайтлов держит в памяти каждая функция. */
+const STOCK_LIMIT = 4000;
+/** Сколько тайтлов приносит один поход: секунда с небольшим, после ответа. */
+const STOCK_BATCH = 12;
+const stocking = new Map<string, Promise<number>>();
+
+/**
+ * Запас ленты: рядом с любимым осталось мало непоказанного — позвать соседей
+ * (`wantedRefs`). Раньше соседей приносили только импорт и «зашло», и у того,
+ * кто всё оценил, лента упиралась в дно. Один поход за раз на человека; хватает
+ * запаса — не стоит ничего, кроме счёта в памяти.
+ */
+export function stockFor(userId: string): Promise<number> {
+  const going = stocking.get(userId);
+  if (going) return going;
+  const run = (async () => {
+    if (!tmdbConfigured()) return 0;
+    const [catalog, marks] = await Promise.all([catalogNow(), marksNow()]);
+    if (catalog.titles.length >= STOCK_LIMIT) return 0;
+    const refs = wantedRefs(catalog, { userId, marks, now: Date.now() }, STOCK_BATCH + tried.size).filter((ref) => !tried.has(ref));
+    return refs.length ? addByRefs(refs.slice(0, STOCK_BATCH), 'neighbour') : 0;
+  })().finally(() => stocking.delete(userId));
+  stocking.set(userId, run);
+  return run;
 }
 
 /** Соседи одного тайтла — после «зашло», «хочу» или высокой оценки в ленте. */

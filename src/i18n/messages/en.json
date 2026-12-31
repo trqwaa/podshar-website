@@ -1988,6 +1988,8 @@
       "created": "by {names}",
       "starring": "starring {names}",
       "loading": "picking",
+      "trouble": "the feed tripped. it will get up in a second",
+      "retry": "try again",
       "failed": "didn't save — tap again",
       "keys": "↑↓ scroll · space pause · l into it · d not for me · w watch later · r rate",
       "card": "Card {n} of {total}",

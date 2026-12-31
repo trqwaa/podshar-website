@@ -1988,6 +1988,8 @@
       "created": "von {names}",
       "starring": "mit {names}",
       "loading": "suche aus",
+      "trouble": "der feed ist gestolpert. steht gleich wieder",
+      "retry": "nochmal",
       "failed": "nicht gespeichert — nochmal tippen",
       "keys": "↑↓ blättern · leertaste pause · l gefällt · d nichts für mich · w merken · r bewerten",
       "card": "Karte {n} von {total}",

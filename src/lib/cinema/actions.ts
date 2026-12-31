@@ -20,14 +20,17 @@ import {
   findOrAddByTitle,
   finishImport,
   markFor,
+  recordViews,
   saveImportRows,
   startImport,
+  stockFor,
   unrateFor
 } from './catalog';
 import { KINDS, GENRES } from './genres';
 import { askCriticFor } from './critic';
 import { IMPORT_BATCH, IMPORT_SOURCES } from './parse';
-import { FEED_SIZE, feedFor } from './views';
+import { feedFor } from './views';
+import { Views } from './wire';
 import { afishaFor } from './views-afisha';
 import { findLinesFor, rateStateFor, titleInfoFor } from './views-title';
 import type { AfishaView, Card, FoundLine, RateState, TitleInfo } from './types';
@@ -49,26 +52,43 @@ async function me(): Promise<string | null> {
 
 const LocaleIn = z.enum(routing.locales as unknown as [Locale, ...Locale[]]);
 const Id = z.string().min(1).max(40);
-const Shown = z.array(Id).max(200).default([]);
 
 const refresh = () => revalidatePath('/[locale]/(app)/cinema', 'layout');
 
 // ─── Лента ──────────────────────────────────────────────────────────────────
 
+/**
+ * Что уже стоит на экране и сразу за ним. Только очередь, а не весь заход: до
+ * 1.81 браузер слал сюда всё показанное, список упирался в потолок схемы, и
+ * лента «кончалась» на сто десятой карточке. Показанное сервер знает сам — по
+ * баллам, которые приходят тут же.
+ */
+const Ahead = z.array(Id).max(40).default([]);
+
 const Act = z.object({
   id: Id,
-  action: z.enum(['like', 'dislike', 'skip', 'shown', 'want', 'watched', 'rate']),
+  action: z.enum(['like', 'dislike', 'skip', 'want', 'watched', 'rate']),
   rating: z.number().int().min(1).max(10).optional(),
   /** Оценка одного сезона сериала; нет — весь тайтл. */
   season: z.number().int().min(1).max(99).optional(),
   locale: LocaleIn,
-  /** Что уже было на экране в этот заход — не повторять. */
-  shown: Shown,
-  /** Нужна ли новая очередь: на «показано» при прокрутке — только когда она кончается. */
-  more: z.boolean().default(true)
+  /** Карточки, пролистанные до этой, — с баллами. */
+  views: Views,
+  ahead: Ahead
 });
 
 export type FeedResult = { error?: string; cards?: Card[] };
+
+/** Следующая очередь. Показать нечего совсем — сходить за соседями сразу, а не после ответа. */
+async function queueFor(userId: string, locale: Locale, ahead: string[]): Promise<Card[]> {
+  const cards = await feedFor(userId, locale, { ahead });
+  if (cards.length > 0) {
+    after(() => stockFor(userId).catch((error) => console.warn('[podshar] cinema stock:', error)));
+    return cards;
+  }
+  const added = await stockFor(userId).catch(() => 0);
+  return added ? feedFor(userId, locale, { ahead }) : [];
+}
 
 /**
  * Действие в ленте и сразу следующая очередь, посчитанная уже с ним: вкус
@@ -79,11 +99,12 @@ export async function feedAction(input: unknown): Promise<FeedResult> {
   if (!userId) return { error: 'signedOut' };
   const parsed = Act.safeParse(input);
   if (!parsed.success) return { error: 'invalid' };
-  const { id, action, rating, season, locale, shown, more } = parsed.data;
+  const { id, action, rating, season, locale, views, ahead } = parsed.data;
   if (action === 'rate' && !rating) return { error: 'invalid' };
 
   const exists = await prisma.cinemaTitle.count({ where: { id } });
   if (!exists) return { error: 'gone' };
+  await recordViews(userId, views.filter((v) => v.id !== id));
   if (action === 'rate' && season) await rateSeasonFor(userId, id, season, rating as number);
   else await markFor(userId, id, action === 'rate' ? { kind: 'rate', rating: rating as number } : { kind: action }, 'feed');
 
@@ -92,18 +113,20 @@ export async function feedAction(input: unknown): Promise<FeedResult> {
   if (action === 'like' || action === 'want' || (action === 'rate' && (rating ?? 0) >= 8)) {
     after(() => expandTitle(id).catch((error) => console.warn('[podshar] cinema expand:', error)));
   }
-  if (!more) return {};
-  return { cards: await feedFor(userId, locale, { shown: [...shown, id] }) };
+  return { cards: await queueFor(userId, locale, ahead) };
 }
 
-const More = z.object({ locale: LocaleIn, shown: Shown });
+const Next = z.object({ locale: LocaleIn, views: Views, ahead: Ahead });
 
-export async function feedMore(input: unknown): Promise<FeedResult> {
+/** Пролистанное — в баллы, взамен — очередь, посчитанная уже с ними. */
+export async function feedNext(input: unknown): Promise<FeedResult> {
   const userId = await me();
   if (!userId) return { error: 'signedOut' };
-  const parsed = More.safeParse(input);
+  const parsed = Next.safeParse(input);
   if (!parsed.success) return { error: 'invalid' };
-  return { cards: await feedFor(userId, parsed.data.locale, { shown: parsed.data.shown, count: FEED_SIZE }) };
+  const { locale, views, ahead } = parsed.data;
+  await recordViews(userId, views);
+  return { cards: await queueFor(userId, locale, ahead) };
 }
 
 // ─── Профиль ────────────────────────────────────────────────────────────────

@@ -6,8 +6,7 @@
  * Поэтому здесь ни одного импорта с сервера: на входе каталог признаков и
  * метки троих, на выходе — список с причинами.
  *
- * Сигналы, из которых складывается оценка кандидата (каждый нормируется по
- * всем кандидатам — z-оценкой, — чтобы веса ниже значили одно и то же):
+ * Сигналы, из которых складывается оценка кандидата:
  *
  *   content   вкус по признакам: жанры, слова, режиссёры, сценаристы, актёры,
  *             десятилетие, язык, страна, формат, тип, длина, франшиза. Оценки
@@ -15,7 +14,8 @@
  *             вклад признака — сжатое к нулю среднее (`SHRINK`) плюс «тянет ли
  *             его к этому вообще» (подъём над ожидаемой долей в каталоге).
  *             Частый признак весит меньше редкого (IDF): драма есть почти у
- *             всех и почти ничего не значит.
+ *             всех и почти ничего не значит. Сюда же, с потолком, — тихие
+ *             баллы ленты (`points.ts`).
  *   near      близость к лучшим тайтлам человека (косинус по тем же
  *             признакам) минус близость к худшим.
  *   audience  рекомендации TMDB по поведению его зрителей: «кто любит X,
@@ -25,14 +25,21 @@
  *   quality   рейтинг IMDb или TMDB, сжатый по числу голосов (байесовское
  *             среднее): 9.1 по сорока голосам — не 9.1.
  *   pop       сколько голосов вообще: известное смотрят чаще.
+ *   session   этот заход: что только что смахнул и на чём задержался.
  *
- * Сверху штрафы — за недавно показанное и за похожее на то, что только что не
- * зашло, — и разнообразие (MMR): не двадцать Ноланов подряд. Каждый восьмой
- * слот — разведка: хорошее из соседнего жанра, который человек почти не
- * смотрит. Веса подобраны стендом, цифры — в `docs/CINEMA.md`.
+ * Плотные сигналы нормируются по всем кандидатам z-оценкой, редкие (аудитория
+ * и свои) — долями сильного (`graded`), поэтому веса ниже сравнимы между собой.
+ *
+ * Лента (`feed`) сверх этого: показанное отдыхает (`restOf`), соседние карточки
+ * непохожи (MMR по последним восьми), и чем глубже заход, тем шире — первые
+ * полтора десятка только самое близкое, дальше доля «чуть в сторону» растёт до
+ * четверти. Свежее кончилось — идёт показанное раньше всего, а каталог тем
+ * временем растёт (`wantedRefs`, `stockFor`). Веса подобраны стендом, цифры — в
+ * `docs/CINEMA.md`.
  */
 
 import { typeOf, type TitleType } from './genres';
+import { isSilent, POINTS, type Reaction } from './points';
 
 // ─── Входы ──────────────────────────────────────────────────────────────────
 
@@ -61,7 +68,7 @@ export type Features = {
   recs: string[];
 };
 
-export type Reaction = 'like' | 'dislike' | 'skip';
+export type { Reaction } from './points';
 
 export type Mark = {
   userId: string;
@@ -69,6 +76,7 @@ export type Mark = {
   rating: number | null;
   watched: boolean;
   want: boolean;
+  /** Сказанное явно («зашло») или тихие баллы ленты (`points.ts`). */
   reaction: Reaction | null;
   /** Миллисекунды. */
   reactedAt: number | null;
@@ -322,11 +330,34 @@ export type Knobs = {
   affinity: number;
   /** Степень IDF во вкусе: 1 — полный, 0 — без него. */
   idfPower: number;
+  /** Тихие баллы во вкусе: сколько оценок они весят у одного признака, самое большее. 0 — без них. */
+  silentCap: number;
   /** Какие виды признаков учитывать — для стенда («одни жанры»). */
   only?: readonly FeatureType[];
 };
 
-export const DEFAULT_KNOBS: Knobs = { affinity: 0.35, idfPower: 0.5 };
+export const DEFAULT_KNOBS: Knobs = { affinity: 0.45, idfPower: 0.5, silentCap: 3 };
+
+/**
+ * Тихие баллы тайтла, −1…+1, или `null` — сказано явно или баллов ещё нет.
+ * Показы до 1.81 баллов не имеют и вкуса не двигают: времени на карточке тогда
+ * не мерили, а чаще всего показывали как раз самое близкое к вкусу — минус за
+ * «показали и не тронул» бил бы по любимым жанрам. Их держит только отдых.
+ */
+export function silentOf(m: Mark): number | null {
+  if (m.rating !== null || m.watched || m.want) return null;
+  return isSilent(m.reaction) ? POINTS[m.reaction] / 2 : null;
+}
+
+/**
+ * Обычный исход показа — чуть ниже нуля: мимо пролистывают чаще, чем
+ * задерживаются. Баллы считаются от него, поэтому у того, кто смахивает всё
+ * подряд, вкус не тонет: значит только то, что смахнули чаще остального.
+ */
+const SILENT_PRIOR = -0.2;
+const SILENT_PRIOR_N = 12;
+/** Один показ весит как треть оценки. */
+const SILENT_C = 0.3;
 
 /**
  * Метка → сигнал. Оценка — z-оценка по человеку; без оценки — что он
@@ -366,13 +397,18 @@ export function tasteOf(cat: Catalog, userId: string, marks: readonly Mark[], kn
   const den = new Float64Array(F);
   const exposure = new Float64Array(F);
   const signal = new Map<number, Signal>();
+  const silent: { i: number; v: number }[] = [];
   let engaged = 0;
 
   for (const m of own) {
     const i = cat.byId.get(m.titleId);
     if (i === undefined) continue;
     const s = signalOf(m, mean, sd);
-    if (!s) continue;
+    if (!s) {
+      const v = silentOf(m);
+      if (v !== null) silent.push({ i, v });
+      continue;
+    }
     signal.set(i, s);
     const positive = m.rating !== null || m.watched || m.want || m.reaction === 'like';
     if (positive) engaged += 1;
@@ -380,6 +416,28 @@ export function tasteOf(cat: Catalog, userId: string, marks: readonly Mark[], kn
       num[f] += s.c * s.p;
       den[f] += s.c;
       if (positive) exposure[f] += 1;
+    }
+  }
+
+  // Тихие баллы — тем же признакам, но с потолком: сотня молчаливых свайпов
+  // не должна перекричать двадцать оценок.
+  if (knobs.silentCap > 0 && silent.length > 0) {
+    let base = SILENT_PRIOR * SILENT_PRIOR_N;
+    for (const s of silent) base += s.v;
+    base /= silent.length + SILENT_PRIOR_N;
+    const sum = new Float64Array(F);
+    const seen = new Float64Array(F);
+    for (const s of silent) {
+      for (const f of cat.feats[s.i]) {
+        sum[f] += s.v - base;
+        seen[f] += 1;
+      }
+    }
+    for (let f = 0; f < F; f++) {
+      if (seen[f] === 0) continue;
+      const c = Math.min(knobs.silentCap, seen[f] * SILENT_C);
+      num[f] += (sum[f] / seen[f]) * 2 * c;
+      den[f] += c;
     }
   }
 
@@ -400,13 +458,13 @@ export function tasteOf(cat: Catalog, userId: string, marks: readonly Mark[], kn
 }
 
 /** Вкус по признакам для одного кандидата: сумма по видам, нормированная корнем числа признаков вида. */
-function contentOf(cat: Catalog, taste: Taste, i: number): { score: number; top: number } {
+function contentOf(cat: Catalog, feature: Float64Array, i: number): { score: number; top: number } {
   const counts = cat.typeCount[i];
   let score = 0;
   let top = -1;
   let best = 0;
   for (const f of cat.feats[i]) {
-    const v = taste.feature[f] / Math.sqrt(counts[cat.ftype[f]] || 1);
+    const v = feature[f] / Math.sqrt(counts[cat.ftype[f]] || 1);
     score += v;
     if (v > best) {
       best = v;
@@ -463,16 +521,19 @@ export type Weights = {
   pop: number;
   /** Приоритет «оценили свои, а ты не видел». */
   pool: number;
+  /** Этот заход: что человек только что смахнул, а на чём задержался. */
+  session: number;
 };
 
 export const DEFAULT_WEIGHTS: Weights = {
   content: 1,
-  near: 0.8,
-  audience: 0.7,
-  friends: 0.6,
-  quality: 0.35,
-  pop: 0.25,
-  pool: 0.4
+  near: 0.3,
+  audience: 0.3,
+  friends: 0.9,
+  quality: 0.6,
+  pop: 0.65,
+  pool: 0.2,
+  session: 2.5
 };
 
 export type Reason =
@@ -502,43 +563,118 @@ export type RecommendInput = {
   knobs?: Knobs;
   /** Только такие кандидаты — фильтр мопса («аниме», «до двух часов»). */
   filter?: (t: Features, type: TitleType) => boolean;
-  /** Уже показанные в этот заход: не повторять. */
+  /** Не предлагать: уже стоит в очереди на экране, по порядку. */
   shown?: readonly string[];
+  /**
+   * Лента, а не разовый список: показанное отдыхает (`restOf`), глубина захода
+   * уводит от самого близкого в стороны, соседние карточки не повторяют друг
+   * друга через границу пачки.
+   */
+  feed?: boolean;
   /** Разнообразие и разведка. Стенд меряет и с ними, и без. */
   diversify?: boolean;
   explore?: boolean;
 };
 
-const DAY = 86_400_000;
-/** Сколько «пропустить» держит тайтл вне ленты. */
-const SKIP_DAYS = 21;
-/** Что считается «только что» для штрафа за похожее на отвергнутое. */
-const SESSION_MS = 6 * 3_600_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** Сколько «мимо» держит тайтл вне ленты. */
+export const SKIP_DAYS = 21;
+/** Что считается «только что»: этот вечер. */
+const SESSION_MS = 6 * HOUR;
 /** За сколько «только что» затухает в e раз. */
-const SESSION_DECAY_MS = 2 * 3_600_000;
-const MAX_SESSION = 12;
+const SESSION_DECAY_MS = 2 * HOUR;
+/** Сколько последних карточек помнит заход и за сколько из них память слабеет в e раз. */
+const SESSION_CARDS = 40;
+const SESSION_CARDS_DECAY = 10;
+/** Сжатие признака захода: одна карточка — ещё не настроение. */
+const SESSION_SHRINK = 3;
 /**
- * Насколько сильно «только что» двигает ленту, в долях z-оценки. Разрыв между
- * первой и десятой карточкой — около двух; «не зашло» на очень похожем (0.8)
- * уводит кандидата на десяток мест вниз, «зашло» — поднимает на пару.
+ * Жанр и тип весят в настроении сильнее остального: «опять комедия» — то, из-за
+ * чего смахивают, а десятилетие и страна — нет. Подобрано стендом: пять быстрых
+ * свайпов жанра почти вдвое снижают его долю в следующих двадцати карточках.
+ */
+const MOOD_GENRE = 2.5;
+/** Перерыв дольше — новый заход. */
+const VISIT_GAP_MS = 45 * 60_000;
+/**
+ * Насколько сильно явное «только что» двигает похожее, в долях z-оценки. Разрыв
+ * между первой и десятой карточкой — около двух; «не зашло» на очень похожем
+ * (0.8) уводит кандидата на десяток мест вниз, «зашло» — поднимает на пару.
  */
 const SESSION_DOWN = 2.5;
 const SESSION_UP = 0.8;
 const MAX_ANCHORS = 40;
 const MMR_POOL = 150;
-const MMR_LAMBDA = 0.72;
-/** Каждый восьмой слот — разведка (12.5 %). */
-const EXPLORE_EVERY = 8;
+/** Со сколькими прошлыми карточками сравнивается следующая. */
+const MMR_RECENT = 8;
+/** Ближе этого показанное не повторяется, даже когда больше показать нечего. */
+const REPEAT_GAP = 12;
+
+/**
+ * Сколько дней тайтл отдыхает после показа. Раньше показанное получало штраф,
+ * который за полтора дня почти уходил, и каждый новый заход начинался с тех же
+ * карточек, что вчера: половину показов живой ленты составляли повторы.
+ */
+export function restOf(m: Mark): number {
+  if (!m.shownAt && m.reaction !== 'skip') return 0;
+  switch (m.reaction) {
+    case 'skip':
+    case 'pass':
+      return SKIP_DAYS;
+    case 'pass2':
+      return 60;
+    case 'seen':
+      return 7;
+    case 'look':
+    case 'look2':
+      return 3;
+    default:
+      // До баллов: сколько раз показали и ничего не вышло.
+      return m.shows >= 4 ? 30 : m.shows >= 2 ? 14 : 5;
+  }
+}
+
+/** Этот заход: карточки подряд, без перерыва дольше `VISIT_GAP_MS`, от старых к новым. */
+export function visitOf(own: readonly Mark[], now: number): string[] {
+  const list = own.filter((m) => m.shownAt !== null && now - m.shownAt < DAY).sort((a, b) => (b.shownAt as number) - (a.shownAt as number));
+  const out: string[] = [];
+  let at = now;
+  for (const m of list) {
+    if (at - (m.shownAt as number) > VISIT_GAP_MS) break;
+    at = m.shownAt as number;
+    out.push(m.titleId);
+  }
+  return out.reverse();
+}
+
+/** Чем дальше в ленту, тем больше разнообразия: 0 в начале захода, 1 — к сотой карточке. */
+const drift = (depth: number) => Math.min(1, Math.max(0, depth - 10) / 90);
+/** Доля «чуть в сторону»: первые полтора десятка — только своё, дальше растёт до четверти. */
+const exploreRate = (depth: number) => (depth < 14 ? 0 : 0.08 + 0.17 * Math.min(1, (depth - 14) / 100));
+/** Сколько разведки должно было пройти к этой глубине: где целая часть растёт — там её место. */
+function exploredBy(depth: number): number {
+  let sum = 0;
+  for (let d = 0; d < depth; d++) sum += exploreRate(d);
+  return sum;
+}
 
 type Scored = {
   i: number;
   score: number;
-  parts: { content: number; near: number; audience: number; friends: number; quality: number; pool: number };
+  /** Каждый сигнал без веса — для «почему тебе это». */
+  z: { content: number; near: number; audience: number; friends: number; quality: number; pool: number };
   topFeature: number;
   anchor: number;
   audienceAnchor: number;
   friend: { userId: string; rating: number | null; want: boolean; p: number } | null;
+  /** Отдыхает после показа: в ленту — только когда свежего не осталось. */
+  resting: boolean;
+  /** Рядом с тем, что человек любит: TMDB советует его к чему-то из любимого. */
+  close: boolean;
 };
+
+const Z_CLIP = 2.5;
 
 function standardise(values: Float64Array): Float64Array {
   const n = values.length;
@@ -556,13 +692,82 @@ function standardise(values: Float64Array): Float64Array {
   return out;
 }
 
-const Z_CLIP = 2.5;
+/**
+ * Редкий сигнал — в долях сильного, а не z-оценкой. Аудитория и свои молчат о
+ * большинстве кандидатов: при почти сплошных нулях разброс крошечный, и любое
+ * слабое «что-то есть» z-оценка задирала до потолка наравне с самым сильным.
+ */
+function graded(values: Float64Array): Float64Array {
+  const some = Array.from(values, Math.abs)
+    .filter((v) => v > 0)
+    .sort((a, b) => a - b);
+  if (some.length === 0) return values;
+  const strong = some[Math.min(some.length - 1, Math.floor(some.length * 0.9))] || 1;
+  return values.map((v) => Math.max(-GRADED_TOP, Math.min(GRADED_TOP, (v / strong) * GRADED_TOP)));
+}
+const GRADED_TOP = 2;
+
+type Moment = { i: number; v: number; w: number; said: boolean };
+
+/** Что человек делал только что, от свежего к старому: −1…+1 и насколько это ещё помнится. */
+function momentsOf(cat: Catalog, own: Iterable<Mark>, taste: Pick<Taste, 'mean' | 'sd'>, now: number): Moment[] {
+  const list: { i: number; v: number; at: number; said: boolean }[] = [];
+  for (const m of own) {
+    const at = Math.max(m.reactedAt ?? 0, m.shownAt ?? 0);
+    if (!at || now - at > SESSION_MS) continue;
+    const i = cat.byId.get(m.titleId);
+    if (i === undefined) continue;
+    const silent = silentOf(m);
+    const v =
+      silent !== null
+        ? silent * 0.8
+        : m.reaction === 'dislike'
+          ? -1
+          : m.reaction === 'like' || m.want
+            ? 1
+            : m.rating !== null
+              ? Math.max(-1, Math.min(1, (m.rating - taste.mean) / taste.sd))
+              : m.reaction === 'skip'
+                ? -0.6
+                : 0.2;
+    list.push({ i, v, at, said: silent === null });
+  }
+  list.sort((a, b) => b.at - a.at);
+  return list.slice(0, SESSION_CARDS).map(({ i, v, at, said }, k) => ({ i, v, said, w: Math.exp(-(now - at) / SESSION_DECAY_MS - k / SESSION_CARDS_DECAY) }));
+}
+
+/**
+ * Настроение захода по признакам: пять комедий смахнул подряд — комедии вниз,
+ * на трёх триллерах задержался — триллеры вверх. Вклад признака — по тому,
+ * насколько он редкий: почти всё в ленте — кино на английском, и винить в
+ * свайпах английский язык нельзя, а комедию можно.
+ */
+function moodOf(cat: Catalog, moments: readonly Moment[]): Float64Array {
+  const F = cat.flabel.length;
+  const N = cat.titles.length;
+  const num = new Float64Array(F);
+  const den = new Float64Array(F);
+  for (const e of moments) {
+    for (const f of cat.feats[e.i]) {
+      num[f] += e.w * e.v;
+      den[f] += e.w;
+    }
+  }
+  const out = new Float64Array(F);
+  for (let f = 0; f < F; f++) {
+    if (den[f] === 0) continue;
+    const type = FEATURE_TYPES[cat.ftype[f]];
+    const rare = Math.min(3, Math.log(N / cat.df[f]));
+    out[f] = (num[f] / (den[f] + SESSION_SHRINK)) * TYPE_WEIGHT[type] * rare * (type === 'genre' || type === 'type' ? MOOD_GENRE : 1);
+  }
+  return out;
+}
 
 /**
  * Все кандидаты с очками, без разнообразия: это и меряет стенд — насколько
  * спрятанные высокие оценки человека оказываются наверху.
  */
-export function scoreCandidates(cat: Catalog, input: RecommendInput): { scored: Scored[]; taste: Taste } {
+export function scoreCandidates(cat: Catalog, input: RecommendInput): { scored: Scored[]; taste: Taste; mood: Float64Array } {
   const weights = input.weights ?? DEFAULT_WEIGHTS;
   const knobs = input.knobs ?? DEFAULT_KNOBS;
   const { userId, marks, now } = input;
@@ -571,16 +776,25 @@ export function scoreCandidates(cat: Catalog, input: RecommendInput): { scored: 
   const shown = new Set(input.shown ?? []);
 
   // Кандидаты: не оценённое, не просмотренное, не «хочу», не «не зашло»,
-  // не пропущенное за последние три недели, не показанное в этот заход.
+  // не пропущенное за последние три недели, не стоящее в очереди. В ленте
+  // показанное ещё и отдыхает — такое идёт в дело, только когда свежее вышло.
   const candidates: number[] = [];
+  const rests: boolean[] = [];
   for (let i = 0; i < cat.titles.length; i++) {
     const t = cat.titles[i];
     const m = own.get(t.id);
     if (m && (m.rating !== null || m.watched || m.want || m.reaction === 'dislike' || m.reaction === 'like')) continue;
-    if (m?.reaction === 'skip' && m.reactedAt !== null && now - m.reactedAt < SKIP_DAYS * DAY) continue;
     if (shown.has(t.id)) continue;
     if (input.filter && !input.filter(t, cat.types[i])) continue;
+    let resting = false;
+    if (m) {
+      const at = m.reaction === 'skip' ? Math.max(m.reactedAt ?? 0, m.shownAt ?? 0) : (m.shownAt ?? 0);
+      const inside = at > 0 && now - at < restOf(m) * DAY;
+      if (inside && m.reaction === 'skip') continue;
+      resting = inside && Boolean(input.feed);
+    }
     candidates.push(i);
+    rests.push(resting);
   }
 
   // Якоря: лучшие и худшие тайтлы человека.
@@ -593,31 +807,14 @@ export function scoreCandidates(cat: Catalog, input: RecommendInput): { scored: 
     .filter(([, s]) => s.p <= -0.8)
     .sort((a, b) => a[1].p * a[1].c - b[1].p * b[1].c)
     .slice(0, 20);
-  // Этот заход: что человек только что сделал в ленте. «Не зашло» уводит
-  // следующие карточки от похожего, «зашло» и «хочу» — чуть тянут к нему,
-  // «мимо» — слегка от. Затухает за пару часов: вечер, когда не хотелось
-  // аниме, не отменяет аниме на неделю — для этого есть вкус по признакам.
-  const session: { i: number; w: number; sign: number }[] = [];
-  for (const m of own.values()) {
-    const at = m.reactedAt ?? m.shownAt;
-    if (!at || now - at > SESSION_MS) continue;
-    const i = cat.byId.get(m.titleId);
-    if (i === undefined) continue;
-    const sign =
-      m.reaction === 'dislike'
-        ? -1
-        : m.reaction === 'skip'
-          ? -0.25
-          : m.reaction === 'like' || m.want
-            ? 1
-            : m.rating !== null
-              ? Math.max(-1, Math.min(1, (m.rating - taste.mean) / taste.sd))
-              : 0;
-    if (Math.abs(sign) < 0.2) continue;
-    session.push({ i, w: Math.exp(-(now - at) / SESSION_DECAY_MS), sign });
-  }
-  session.sort((a, b) => b.w - a.w);
-  session.splice(MAX_SESSION);
+
+  // Этот заход — двумя способами. Признаками (`moodOf`) — всё подряд, включая
+  // тихие свайпы. И похожестью — только сказанное явно: «не зашло» уводит от
+  // похожего сразу, а не с пятого раза. Затухает за пару часов: вечер, когда
+  // не хотелось аниме, не отменяет аниме на неделю — для этого есть вкус.
+  const moments = momentsOf(cat, own.values(), taste, now);
+  const mood = moodOf(cat, moments);
+  const said = moments.filter((e) => e.said && Math.abs(e.v) >= 0.2).slice(0, 12);
 
   // Обратный индекс якорей: признак → (якорь, вес). Близость кандидата ко
   // всем якорям считается одним проходом по его признакам.
@@ -682,7 +879,7 @@ export function scoreCandidates(cat: Catalog, input: RecommendInput): { scored: 
     quality: new Float64Array(n),
     pop: new Float64Array(n)
   };
-  const meta: Omit<Scored, 'score' | 'parts'>[] = [];
+  const meta: Omit<Scored, 'score' | 'z'>[] = [];
   const dots = new Float64Array(anchors.length);
   const penalty = new Float64Array(n);
   const pool = new Float64Array(n);
@@ -691,7 +888,7 @@ export function scoreCandidates(cat: Catalog, input: RecommendInput): { scored: 
     const i = candidates[k];
     const t = cat.titles[i];
 
-    const content = contentOf(cat, taste, i);
+    const content = contentOf(cat, taste.feature, i);
     raw.content[k] = content.score;
 
     dots.fill(0);
@@ -741,72 +938,84 @@ export function scoreCandidates(cat: Catalog, input: RecommendInput): { scored: 
     if (fs) {
       let num = 0;
       let den = 0.3;
+      let trust = 0;
       for (const f of fs) {
         num += f.w * f.p;
         den += f.w;
+        if (f.p >= 0.3) trust = Math.max(trust, f.w);
         if (f.p > 0.4 && (!friendBest || f.p * f.w > friendBest.p)) {
           friendBest = { userId: f.userId, rating: f.rating, want: f.want, p: f.p * f.w };
         }
       }
       raw.friends[k] = num / den;
-      if (fs.some((f) => f.p >= 0.3)) pool[k] = 1;
+      // «Оценили свои» — настолько, насколько вкусы сходятся.
+      pool[k] = Math.min(1, trust * 2);
     }
 
     raw.quality[k] = cat.quality[i];
     raw.pop[k] = cat.pop[i];
 
-    // Штрафы: показанное недавно и не тронутое, похожее на то, что только
-    // что не зашло или было пропущено.
+    // Показанное раньше и не тронутое. В ленте его держит отдых, здесь —
+    // разовым спискам мопса: только что виденное — вниз.
     const m = own.get(t.id);
-    if (m?.shownAt) {
-      const hours = (now - m.shownAt) / 3_600_000;
+    if (m?.shownAt && !input.feed) {
+      const hours = (now - m.shownAt) / HOUR;
       if (hours < 7 * 24) penalty[k] += 1.2 * Math.exp(-hours / 36) + 0.35 * Math.max(0, m.shows - 1);
     }
+    // Своё у самого тайтла: на нём задержались — вернуть охотнее, смахнули — нехотя.
+    const silent = m ? silentOf(m) : null;
+    if (silent !== null) penalty[k] -= 0.6 * silent;
     if (m?.reaction === 'skip') penalty[k] += 0.6;
     let down = 0;
     let up = 0;
-    for (const e of session) {
+    for (const e of said) {
       const sim = similarity(cat, e.i, i) * e.w;
-      if (e.sign < 0) down = Math.max(down, sim * -e.sign);
-      else up = Math.max(up, sim * e.sign);
+      if (e.v < 0) down = Math.max(down, sim * -e.v);
+      else up = Math.max(up, sim * e.v);
     }
     penalty[k] += SESSION_DOWN * down - SESSION_UP * up;
+    if (moments.length > 0) penalty[k] -= weights.session * contentOf(cat, mood, i).score;
 
-    meta.push({ i, topFeature: content.top, anchor, audienceAnchor: audienceFrom[i], friend: friendBest });
+    meta.push({ i, topFeature: content.top, anchor, audienceAnchor: audienceFrom[i], friend: friendBest, resting: rests[k], close: raw.audience[k] > 0 });
   }
 
   const z = {
     content: standardise(raw.content),
     near: standardise(raw.near),
-    audience: standardise(raw.audience),
-    friends: standardise(raw.friends),
+    audience: graded(raw.audience),
+    friends: graded(raw.friends),
     quality: standardise(raw.quality),
     pop: standardise(raw.pop)
   };
 
-  const scored: Scored[] = meta.map((mm, k) => {
-    const parts = {
-      content: weights.content * warm * z.content[k],
-      near: weights.near * warm * z.near[k],
-      audience: weights.audience * z.audience[k],
-      friends: weights.friends * z.friends[k],
-      quality: weights.quality * z.quality[k] + weights.pop * z.pop[k],
-      pool: weights.pool * pool[k]
-    };
-    const score = parts.content + parts.near + parts.audience + parts.friends + parts.quality + parts.pool - penalty[k];
-    return { ...mm, score, parts };
-  });
-  return { scored, taste };
+  const scored: Scored[] = meta.map((mm, k) => ({
+    ...mm,
+    z: { content: warm * z.content[k], near: warm * z.near[k], audience: z.audience[k], friends: z.friends[k], quality: z.quality[k], pool: pool[k] },
+    score:
+      weights.content * warm * z.content[k] +
+      weights.near * warm * z.near[k] +
+      weights.audience * z.audience[k] +
+      weights.friends * z.friends[k] +
+      weights.quality * z.quality[k] +
+      weights.pop * z.pop[k] +
+      weights.pool * pool[k] -
+      penalty[k]
+  }));
+  return { scored, taste, mood };
 }
 
+/** Насколько что годится в объяснение. Не веса счёта: «похоже на „Начало“» понятнее, чем «кино постарше». */
+const WHY = { content: 1, near: 0.8, audience: 0.5, friends: 0.6, quality: 0.35 };
+
 function reasonsOf(cat: Catalog, s: Scored, taste: Taste): Reason[] {
+  const why = { content: WHY.content * s.z.content, near: WHY.near * s.z.near, audience: WHY.audience * s.z.audience };
   const out: { r: Reason; w: number }[] = [];
-  if (s.friend) out.push({ r: { kind: 'friend', userId: s.friend.userId, rating: s.friend.rating, want: s.friend.want }, w: 0.5 + s.parts.friends + s.parts.pool });
-  if (s.anchor >= 0 && s.parts.near > 0.2) out.push({ r: { kind: 'anchor', titleId: cat.titles[s.anchor].id }, w: s.parts.near });
-  if (s.audienceAnchor >= 0 && s.parts.audience > 0.2 && s.audienceAnchor !== s.anchor) {
-    out.push({ r: { kind: 'audience', titleId: cat.titles[s.audienceAnchor].id }, w: s.parts.audience });
+  if (s.friend) out.push({ r: { kind: 'friend', userId: s.friend.userId, rating: s.friend.rating, want: s.friend.want }, w: 0.5 + WHY.friends * s.z.friends + 0.4 * s.z.pool });
+  if (s.anchor >= 0 && why.near > 0.2) out.push({ r: { kind: 'anchor', titleId: cat.titles[s.anchor].id }, w: why.near });
+  if (s.audienceAnchor >= 0 && why.audience > 0.2 && s.audienceAnchor !== s.anchor) {
+    out.push({ r: { kind: 'audience', titleId: cat.titles[s.audienceAnchor].id }, w: why.audience });
   }
-  if (s.topFeature >= 0 && s.parts.content > 0.1) {
+  if (s.topFeature >= 0 && why.content > 0.1) {
     const type = FEATURE_TYPES[cat.ftype[s.topFeature]];
     const label = cat.flabel[s.topFeature];
     const r: Reason | null =
@@ -825,14 +1034,14 @@ function reasonsOf(cat: Catalog, s: Scored, taste: Taste): Reason[] {
                   : type === 'type'
                     ? { kind: 'type', type: label }
                     : null;
-    if (r) out.push({ r, w: s.parts.content });
+    if (r) out.push({ r, w: why.content });
   }
   const t = cat.titles[s.i];
   if (cat.quality[s.i] > 1) {
     const imdb = (t.imdbVotes ?? 0) >= 100;
     const rating = imdb ? t.imdbRating : t.tmdbRating;
     const votes = imdb ? t.imdbVotes : t.tmdbVotes;
-    if (rating && votes) out.push({ r: { kind: 'quality', rating, votes, source: imdb ? 'imdb' : 'tmdb' }, w: s.parts.quality });
+    if (rating && votes) out.push({ r: { kind: 'quality', rating, votes, source: imdb ? 'imdb' : 'tmdb' }, w: WHY.quality * s.z.quality });
   }
   out.sort((a, b) => b.w - a.w);
   const reasons = out.slice(0, 2).map((o) => o.r);
@@ -841,44 +1050,86 @@ function reasonsOf(cat: Catalog, s: Scored, taste: Taste): Reason[] {
 }
 
 /**
- * Лента: лучшие кандидаты, разведённые MMR, с разведкой каждые восемь
- * карточек и причинами «почему тебе это».
+ * Разовый список — мопсу, критику, стенду: лучшие кандидаты, разведённые MMR,
+ * с разведкой каждые восемь карточек и причинами «почему тебе это».
  */
 export function recommend(cat: Catalog, input: RecommendInput): Suggestion[] {
-  const { scored, taste } = scoreCandidates(cat, input);
+  return feedOf(cat, input).list;
+}
+
+export type Feed = {
+  list: Suggestion[];
+  /** Сколько ещё не показанного осталось после этой пачки. */
+  fresh: number;
+  /** Из них — рядом с тем, что человек любит: по этому видно, пора ли звать новое. */
+  close: number;
+};
+
+/**
+ * Лента. Начинается с самого близкого и чем дальше, тем шире: разнообразие
+ * растёт (`drift`), «чуть в сторону» сначала нет вовсе, к сотой карточке — каждая
+ * четвёртая. Свежее кончилось — идёт показанное раньше всего, а не «больше нет».
+ */
+export function feedOf(cat: Catalog, input: RecommendInput): Feed {
+  const { scored, taste, mood } = scoreCandidates(cat, input);
   scored.sort((a, b) => b.score - a.score);
   const count = input.count;
-  if (input.diversify === false) {
-    return scored.slice(0, count).map((s) => ({ id: cat.titles[s.i].id, score: s.score, reasons: reasonsOf(cat, s, taste) }));
-  }
+  const suggest = (s: Scored): Suggestion => ({ id: cat.titles[s.i].id, score: s.score, reasons: reasonsOf(cat, s, taste) });
+  if (input.diversify === false) return { list: scored.slice(0, count).map(suggest), fresh: scored.length, close: 0 };
 
-  const pool = scored.slice(0, MMR_POOL);
-  if (pool.length === 0) return [];
-  const hi = pool[0].score;
-  const lo = pool[pool.length - 1].score;
+  const fresh = scored.filter((s) => !s.resting);
+  const pool = fresh.slice(0, MMR_POOL);
+  const hi = pool[0]?.score ?? 0;
+  const lo = pool[pool.length - 1]?.score ?? 0;
   const rel = (s: Scored) => (hi === lo ? 1 : (s.score - lo) / (hi - lo));
 
-  const picked: Scored[] = [];
-  const closest = new Float64Array(pool.length);
-  const used = new Uint8Array(pool.length);
-  const directorsSeen = new Map<string, number>();
-  const collections = new Set<number>();
+  // Что уже стоит перед этой пачкой: показанное в этот заход и очередь на экране.
+  const before = input.feed ? visitOf(input.marks.filter((m) => m.userId === input.userId), input.now) : [];
+  const line = [...new Set([...before, ...(input.feed ? (input.shown ?? []) : [])])].flatMap((id) => cat.byId.get(id) ?? []);
+  const depth = line.length;
+  const memory = input.feed ? MMR_RECENT : Infinity;
+  const lambda = input.feed ? 0.82 - 0.16 * drift(depth) : 0.72;
 
-  const explore = input.explore !== false ? explorePool(cat, scored, taste) : [];
-  let exploreAt = 0;
+  // Похожесть на последние карточки: по столбцу на каждую, старые выпадают.
+  const recent: Float64Array[] = [];
+  const remember = (i: number) => {
+    recent.push(Float64Array.from(pool, (s) => (s.i === i ? 0 : similarity(cat, i, s.i))));
+    if (recent.length > memory) recent.shift();
+  };
+  for (const i of line.slice(-MMR_RECENT)) remember(i);
+  const closest = (k: number) => recent.reduce((top, column) => Math.max(top, column[k]), 0);
+
+  const used = new Uint8Array(pool.length);
   const out: Suggestion[] = [];
+  const explore = input.explore !== false ? explorePool(cat, fresh, taste, mood) : [];
+  let exploreAt = 0;
+  const wantsExplore = () => {
+    if (!input.feed) return out.length % 8 === 4;
+    const at = depth + out.length;
+    return Math.floor(exploredBy(at + 1)) > Math.floor(exploredBy(at));
+  };
+  const take = (i: number) => {
+    line.push(i);
+    remember(i);
+  };
 
   while (out.length < count) {
-    // Разведка — на пятом месте каждых восьми, если есть что разведать.
-    if (out.length % EXPLORE_EVERY === 4 && exploreAt < explore.length) {
-      const e = explore[exploreAt++];
-      if (!out.some((p) => p.id === cat.titles[e.s.i].id)) {
+    if (wantsExplore()) {
+      while (exploreAt < explore.length && line.includes(explore[exploreAt].s.i)) exploreAt++;
+      if (exploreAt < explore.length) {
+        const e = explore[exploreAt++];
         out.push({ id: cat.titles[e.s.i].id, score: e.s.score, reasons: [{ kind: 'explore', genre: e.genre }], explore: true });
         const k = pool.indexOf(e.s);
         if (k >= 0) used[k] = 1;
+        take(e.s.i);
         continue;
       }
     }
+
+    // Франшиза — одна на тридцать карточек; режиссёр — не больше двух на десяток.
+    const collections = new Set(line.slice(-30).flatMap((i) => cat.titles[i].collection ?? []));
+    const directors = new Map<string, number>();
+    for (const i of line.slice(-10)) for (const d of cat.titles[i].directors) directors.set(d, (directors.get(d) ?? 0) + 1);
 
     let best = -1;
     let bestValue = -Infinity;
@@ -886,10 +1137,9 @@ export function recommend(cat: Catalog, input: RecommendInput): Suggestion[] {
       if (used[k]) continue;
       const s = pool[k];
       const t = cat.titles[s.i];
-      // Франшиза — одна на ленту подряд; режиссёр — не больше двух на десяток.
       if (t.collection && collections.has(t.collection)) continue;
-      if (t.directors.some((d) => (directorsSeen.get(d) ?? 0) >= 2)) continue;
-      const value = MMR_LAMBDA * rel(s) - (1 - MMR_LAMBDA) * closest[k];
+      if (t.directors.some((d) => (directors.get(d) ?? 0) >= 2)) continue;
+      const value = lambda * rel(s) - (1 - lambda) * closest(k);
       if (value > bestValue) {
         bestValue = value;
         best = k;
@@ -897,25 +1147,83 @@ export function recommend(cat: Catalog, input: RecommendInput): Suggestion[] {
     }
     if (best < 0) break;
     used[best] = 1;
-    const s = pool[best];
-    const t = cat.titles[s.i];
-    picked.push(s);
-    if (t.collection) collections.add(t.collection);
-    for (const d of t.directors) directorsSeen.set(d, (directorsSeen.get(d) ?? 0) + 1);
-    if (picked.length % 10 === 0) directorsSeen.clear();
-    for (let k = 0; k < pool.length; k++) {
-      if (!used[k]) closest[k] = Math.max(closest[k], similarity(cat, s.i, pool[k].i));
-    }
-    out.push({ id: t.id, score: s.score, reasons: reasonsOf(cat, s, taste) });
+    out.push(suggest(pool[best]));
+    take(pool[best].i);
   }
-  return out;
+
+  // Свежее вышло — показанное раньше всего, смахнутое — последним. Стоявшее
+  // только что не возвращается: повтор через пару карточек хуже конца ленты.
+  if (input.feed && out.length < count) {
+    const own = new Map(input.marks.filter((m) => m.userId === input.userId).map((m) => [m.titleId, m]));
+    const just = new Set(line.slice(-REPEAT_GAP));
+    const again = scored
+      .filter((s) => s.resting && !just.has(s.i))
+      .map((s) => {
+        const m = own.get(cat.titles[s.i].id);
+        return { s, passed: m && (silentOf(m) ?? 0) < 0 ? 1 : 0, at: m?.shownAt ?? 0 };
+      })
+      .sort((a, b) => a.passed - b.passed || a.at - b.at);
+    for (const { s } of again.slice(0, count - out.length)) out.push(suggest(s));
+  }
+
+  const taken = new Set(out.map((s) => s.id));
+  const left = fresh.filter((s) => !taken.has(cat.titles[s.i].id));
+  return { list: out, fresh: left.length, close: left.filter((s) => s.close).length };
+}
+
+/** Меньше такого запаса рядом с любимым — пора звать новое. */
+const CLOSE_LOW = 150;
+/** Меньше свежего вообще — звать и второй круг: соседей того, что лента советует сама. */
+const FRESH_LOW = 150;
+
+/**
+ * Кого звать в каталог, чтобы лента не кончалась: номера TMDB, которых у нас
+ * ещё нет, от самых близких. Пусто — запаса хватает.
+ *
+ * Первый круг — соседи любимого: чем больше любимых тайтлов советуют номер и
+ * чем выше он у них стоит, тем раньше. На чём задержался — тоже зовёт, но
+ * слабее, а соседи нелюбимого вычитаются. Второй круг — соседи лучшего из ещё
+ * не показанного: «чуть в сторону», когда рядом с любимым всё уже наше.
+ */
+export function wantedRefs(cat: Catalog, input: Pick<RecommendInput, 'userId' | 'marks' | 'now'>, limit: number): string[] {
+  const { scored, taste } = scoreCandidates(cat, { ...input, count: 0, feed: true });
+  const fresh = scored.filter((s) => !s.resting);
+  const wanted = new Map<string, number>();
+  const invite = (i: number, weight: number) =>
+    cat.titles[i].recs.forEach((ref, r) => {
+      if (!cat.byTmdb.has(ref)) wanted.set(ref, (wanted.get(ref) ?? 0) + weight / (1 + r / 5));
+    });
+  const best = () =>
+    [...wanted]
+      .filter(([, weight]) => weight > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, limit)
+      .map(([ref]) => ref);
+
+  if (fresh.filter((s) => s.close).length < CLOSE_LOW) {
+    for (const [i, s] of taste.signal) if (s.p > 0.3 || s.p < -0.5) invite(i, (s.p > 0 ? 1 : 0.5) * s.p * s.c);
+    for (const m of input.marks) {
+      const i = m.userId === input.userId ? cat.byId.get(m.titleId) : undefined;
+      const silent = i === undefined ? null : silentOf(m);
+      if (i !== undefined && silent !== null && silent > 0) invite(i, 0.4 * silent);
+    }
+    const near = best();
+    if (near.length > 0) return near;
+  }
+  if (fresh.length >= FRESH_LOW) return [];
+  fresh.sort((a, b) => b.score - a.score);
+  fresh.slice(0, 60).forEach((s, k) => invite(s.i, 1 - k / 60));
+  // Свежего нет совсем — от того, что уже показывали.
+  if (fresh.length === 0) scored.sort((a, b) => b.score - a.score).slice(0, 60).forEach((s) => invite(s.i, 0.5));
+  return best();
 }
 
 /**
  * Разведка: жанры, которые человек почти не смотрит, но которые в каталоге
- * часто идут рядом с его любимыми. Из них — лучшее по качеству.
+ * часто идут рядом с его любимыми. Из них — лучшее по качеству. Жанр, который
+ * он только что смахивал, на этот заход не соседний.
  */
-function explorePool(cat: Catalog, scored: Scored[], taste: Taste): { s: Scored; genre: string }[] {
+function explorePool(cat: Catalog, scored: readonly Scored[], taste: Taste, mood: Float64Array): { s: Scored; genre: string }[] {
   if (taste.engaged < 10) return [];
   const genreType = FEATURE_TYPES.indexOf('genre');
   const genres: number[] = [];
@@ -936,7 +1244,7 @@ function explorePool(cat: Catalog, scored: Scored[], taste: Taste): { s: Scored;
     for (const f of list) if (cat.ftype[f] === genreType && !favourite.includes(f)) together.set(f, (together.get(f) ?? 0) + 1);
   }
   const adjacent = genres
-    .filter((f) => share(f) < 0.08 && cat.df[f] >= 5)
+    .filter((f) => share(f) < 0.08 && cat.df[f] >= 5 && mood[f] > -0.1)
     .map((f) => ({ f, lift: (together.get(f) ?? 0) / cat.df[f] }))
     .filter((g) => g.lift > 0.25)
     .sort((a, b) => b.lift - a.lift)
