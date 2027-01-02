@@ -24,7 +24,7 @@ const BULBS: [number, number, string][] = [
 
 export function Fir({ className = '' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 140 200" aria-hidden="true" className={className}>
+    <svg data-day="" viewBox="0 0 140 200" aria-hidden="true" className={className}>
       <path d="M62 168H78V196H62Z" fill="color-mix(in oklab, rgb(var(--curtain-gold)) 30%, rgb(var(--pug-mask)))" {...line} />
       <path d="M70 92L124 162Q112 170 100 164Q92 172 80 167Q70 174 60 167Q48 172 40 164Q28 170 16 162Z" fill={FIR} {...line} />
       <path d="M70 56L112 116Q102 123 92 118Q82 126 70 120Q58 126 48 118Q38 123 28 116Z" fill={FIR} {...line} />
@@ -48,7 +48,7 @@ export function Fir({ className = '' }: { className?: string }) {
 /** Большой снеговик: ведро, морковка, красный шарф. Он же — выключатель снега. */
 export function SnowmanBig({ className = '', asleep = false }: { className?: string; asleep?: boolean }) {
   return (
-    <svg viewBox="0 0 120 180" aria-hidden="true" className={className}>
+    <svg data-day="" viewBox="0 0 120 180" aria-hidden="true" className={className}>
       <path d="M22 92L4 74M4 74L2 62M4 74L-2 78" stroke="rgb(var(--pug-mask))" strokeWidth={3.4} fill="none" strokeLinecap="round" transform="translate(6 0)" />
       <path d="M92 94L112 72M112 72L112 60M112 72L120 72" stroke="rgb(var(--pug-mask))" strokeWidth={3.4} fill="none" strokeLinecap="round" transform="translate(-4 0)" />
       <circle cx={60} cy={142} r={36} fill={SNOW} {...line} />
@@ -84,7 +84,7 @@ export function SnowmanBig({ className = '', asleep = false }: { className?: str
 /** Маленький — в шапке и шарфе, для компании. */
 export function SnowmanSmall({ className = '' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 90 120" aria-hidden="true" className={className}>
+    <svg data-day="" viewBox="0 0 90 120" aria-hidden="true" className={className}>
       <path d="M18 72L4 60M72 72L86 62" stroke="rgb(var(--pug-mask))" strokeWidth={3} strokeLinecap="round" />
       <circle cx={45} cy={88} r={28} fill={SNOW} {...line} />
       <path d="M19 98A28 28 0 0 0 71 98Q45 112 19 98Z" fill={FROST} fillOpacity={0.35} />
@@ -106,7 +106,7 @@ export function SnowmanSmall({ className = '' }: { className?: string }) {
 /** Сугробы: дальний — в тени, ближний — белый. Тянутся на всю ширину плитки. */
 export function Drifts({ className = '' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" className={className}>
+    <svg data-day="" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" className={className}>
       <path d="M0 58C90 26 190 24 300 52C400 76 470 62 560 48C680 28 790 22 890 40C940 48 975 50 1000 46V120H0Z" fill="color-mix(in oklab, rgb(var(--flake)) 34%, rgb(var(--surface)))" />
       <path d="M0 84C70 62 180 56 280 78C380 100 500 98 610 82C730 64 850 58 1000 84V120H0Z" fill={SNOW} />
       <path d="M0 84C70 62 180 56 280 78C380 100 500 98 610 82C730 64 850 58 1000 84" fill="none" stroke={INK} strokeOpacity={0.2} strokeWidth={2} vectorEffect="non-scaling-stroke" />

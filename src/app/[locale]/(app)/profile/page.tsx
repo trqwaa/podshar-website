@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { Imports } from '@/components/gym/Imports';
 import { Connections } from '@/components/profile/Connections';
+import { LookForm } from '@/components/profile/LookForm';
 import { IMPORTS, clientMessages } from '@/i18n/client-messages';
 import { CANONICAL_ORIGIN } from '@/lib/auth/origin';
 
@@ -21,6 +22,8 @@ import { dayKey } from '@/lib/calendar/scales';
 import { prisma } from '@/lib/db';
 import { readSession } from '@/lib/auth/session';
 import { guestModeAllowed } from '@/lib/auth/config';
+import { isTheme } from '@/lib/shop/catalog';
+import { pultLookOf, themeKey } from '@/lib/shop/data';
 import { resolveLocale } from '@/lib/locale';
 import { redirect } from '@/i18n/routing';
 
@@ -32,6 +35,17 @@ export async function generateMetadata({
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'profile' });
   return { title: t('title') };
+}
+
+const GROUPS = ['look', 'me', 'links', 'games', 'entry', 'owner'] as const;
+
+/** Заголовок группы настроек: слово между карточками, на него ведут ссылки сверху. */
+function Group({ id, title }: { id: (typeof GROUPS)[number]; title: string }) {
+  return (
+    <h2 id={id} className="scroll-mt-20 px-2 pt-6 text-2xl font-semibold tracking-tight text-ink sm:px-3">
+      {title}
+    </h2>
+  );
 }
 
 /**
@@ -55,6 +69,7 @@ export default async function ProfilePage({
 }) {
   const locale = resolveLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: 'profile' });
+  const tShop = await getTranslations({ locale, namespace: 'shop' });
 
   const session = await readSession();
   if (!session) {
@@ -71,7 +86,7 @@ export default async function ProfilePage({
   // держать ссылки на них где-то в заметках.
   // День рождения: свой и кто его разблокирует. Владельцу — ещё и у всех, с
   // кнопкой «разблокировать».
-  const [games, own, owner, members, sleepKey, tgLink] = await Promise.all([
+  const [games, own, owner, members, sleepKey, tgLink, look, mine] = await Promise.all([
     prisma.gameAccount.findMany({
       where: { userId: user.id },
       orderBy: [{ isPrimary: 'desc' }, { createdAt: 'desc' }],
@@ -83,8 +98,12 @@ export default async function ProfilePage({
       ? prisma.user.findMany({ orderBy: { createdAt: 'asc' }, select: { id: true, displayName: true } })
       : null,
     prisma.countdown.findUnique({ where: { key: `sleep-token:${user.id}` }, select: { targetAt: true } }),
-    prisma.countdown.findUnique({ where: { key: `tg-link:${user.id}` }, select: { label: true } })
+    prisma.countdown.findUnique({ where: { key: `tg-link:${user.id}` }, select: { label: true } }),
+    // Оформление: что надето и что взято за шар.
+    pultLookOf(user.id),
+    prisma.countdown.findUnique({ where: { key: themeKey(user.id) }, select: { label: true } })
   ]);
+  const theme = isTheme(mine?.label) ? mine.label : null;
   // Бот в телеге: карточка есть, только когда бот задан на Vercel.
   const tgBot = process.env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '') || null;
   const dates = members ? await birthdaysOf(members.map((member) => member.id)) : null;
@@ -97,7 +116,22 @@ export default async function ProfilePage({
         <p className="ps-label">{t('label')}</p>
         <h1 className="text-greeting font-medium leading-tight text-ink">{t('title')}</h1>
         <p className="max-w-xl text-base leading-relaxed text-ink-muted">{t('intro')}</p>
+        {/* Группы — временно: настройки переедут в свою вкладку. */}
+        <nav aria-label={t('groups.label')} className="mt-2 flex flex-wrap gap-x-5">
+          {GROUPS.filter((id) => id !== 'owner' || user.role === 'OWNER').map((id) => (
+            <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center text-[0.9375rem] font-semibold text-ink-muted transition-colors hover:text-ink">
+              {t(`groups.${id}`)}
+            </a>
+          ))}
+        </nav>
       </header>
+
+      <Group id="look" title={t('groups.look')} />
+      <div className="animate-rise-in [animation-delay:40ms]">
+        <LookForm look={look} owned={theme ? { id: theme, name: tShop(`theme.${theme}.name`) } : null} />
+      </div>
+
+      <Group id="me" title={t('groups.me')} />
 
       <div className="animate-rise-in [animation-delay:60ms]">
         <IdentityForm
@@ -121,6 +155,7 @@ export default async function ProfilePage({
         />
       </div>
 
+      <Group id="links" title={t('groups.links')} />
       {/* Подключения: сон из «Здоровья», уведомления мопса и бот в телеге. Ключ уведомлений —
           с сервера, при запросе: добавили его на Vercel — и без пересборки. */}
       <div id="connections" className="animate-rise-in scroll-mt-20 [animation-delay:105ms]">
@@ -144,6 +179,7 @@ export default async function ProfilePage({
         </NextIntlClientProvider>
       </div>
 
+      <Group id="games" title={t('groups.games')} />
       {/* Якорь: плитка в шторке ведёт сюда, а не на верх страницы. Человек,
           нажавший «привязать аккаунт», пришёл за одним полем, и искать его
           самому среди пяти блоков — работа, которую он не просил. */}
@@ -155,6 +191,7 @@ export default async function ProfilePage({
         <GameAccountForm game="brawl" accounts={brawl} />
       </div>
 
+      <Group id="entry" title={t('groups.entry')} />
       <div className="animate-rise-in [animation-delay:150ms]">
         <PasswordForm />
       </div>
@@ -166,6 +203,7 @@ export default async function ProfilePage({
       {/* The allowlist is the whole membership model, so only the owner may add
           to it. Hidden rather than disabled: a button you may never press is
           noise, and the action checks the role again on the server anyway. */}
+      {user.role === 'OWNER' ? <Group id="owner" title={t('groups.owner')} /> : null}
       {user.role === 'OWNER' ? (
         <div className="animate-rise-in [animation-delay:240ms]">
           <InviteForm />

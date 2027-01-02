@@ -23,7 +23,10 @@
  * a brand colour, and it must read as foreign wherever it appears.
  */
 @layer base {
-  :root {
+  /* `[data-day]` — кусок, где всегда день: рисунки, листочки на доске, грифель. Их
+     цвета — цвета предмета, и ночь их не касается (см. «Ночь» ниже). */
+  :root,
+  [data-day] {
     /* ---- Option A — "Graphite" (active) ---------------------------------- */
     --canvas: 242 242 242; /* #f2f2f2  page ground */
     --surface: 255 255 255; /* #ffffff  block fill */
@@ -31,6 +34,7 @@
     --ink: 31 31 31; /* #1f1f1f  text, borders */
     --accent: 59 110 165; /* #3b6ea5  the one interactive colour */
     --accent-ink: 255 255 255; /* text on accent */
+    --veil: 31 31 31; /* затемнение под окнами: днём чернила, ночью чёрный */
     /* Shared across palettes. */
     --reactor: 217 58 52; /* #d93a34  the core, and nothing else */
 
@@ -69,9 +73,9 @@
 
     /* Айсберг пульта. Цвета предмета, а не оформления, — как бумага
        листочков: лёд и вода такие при любой палитре. Слоёв в айсберге сколько
-       угодно, а цветов воды два: поверхность и дно; всё между ними — смесь
-       `color-mix` в OKLab (`PultScene.tsx`), поэтому новый раздел не требует
-       нового цвета.
+       угодно, а цветов воды два: поверхность и дно; всё между ними — смесь,
+       поэтому новый раздел не требует нового цвета. Сцены пульта на WebGL
+       (с 1.91) держат свои числа, а эти токены — зал, кино и магазин.
 
        С 20 октября 2026 — приглушённые, почти графит: голубая вода с золотыми
        нимбами читалась детской открыткой, а сайт серый и строгий. Вода чуть
@@ -79,10 +83,7 @@
        дно ночью, когда вода почти вся из него, красило айсберг в синий, и он не
        сходился с серым сайтом (владелец, 25 октября 2026). Свет над вершиной —
        тёплый белый, а не золото: величие, а не ёлочная игрушка. Текстом он не
-       бывает, поэтому контраст ему не нужен.
-
-       Светлоту этих токенов `PultScene.tsx` знает наизусть (`LIGHTNESS`): по ней
-       выбирается цвет текста на слоях. Меняешь здесь — пересчитай там. */
+       бывает, поэтому контраст ему не нужен. */
     --ice: 247 249 250; /* #f7f9fa  лёд над водой */
     --water: 216 223 228; /* #d8dfe4  вода у поверхности */
     --deep: 21 22 24; /* #151618  дно Марианской впадины */
@@ -164,6 +165,26 @@
     --shade: 0 0 0;
   }
 
+  /* ---- Ночь (1.91) — по переключателю из магазина ----------------------- */
+  /* Тот же графит, что дно пульта (`--deep`), а не чёрный: чёрный проваливается
+     рядом с карточками. Блок светлее страницы, как и днём. Цвета значений
+     подняты до читаемых на тёмном; сигнальные и предметные — прежние. */
+  :root[data-night] {
+    color-scheme: dark;
+    --canvas: 17 18 20; /* #111214 */
+    --surface: 25 26 29; /* #191a1d */
+    --sunk: 36 38 42; /* #24262a */
+    --ink: 236 238 240; /* #eceef0 */
+    --accent: 128 176 228; /* #80b0e4 */
+    --accent-ink: 17 18 20;
+    --veil: 0 0 0;
+    --reactor: 230 72 64; /* #e64840 */
+    --win: 104 192 138; /* #68c08a */
+    --loss: 240 128 118; /* #f08076 */
+    --amber: 224 180 88; /* #e0b458 */
+    --flake: 120 146 172; /* #7892ac */
+  }
+
   /* ---- Option B — "Paper" ----------------------------------------------- */
   :root[data-palette='paper'] {
     --canvas: 245 244 240; /* #f5f4f0 */
@@ -194,6 +215,20 @@
     background-color: rgb(var(--canvas));
     color: rgb(var(--ink));
     -webkit-font-smoothing: antialiased;
+  }
+
+  /* Переменные внутри дня — дневные, но цвет букв пришёл бы сверху, ночной. */
+  [data-day] {
+    color: rgb(var(--ink));
+    color-scheme: light;
+  }
+
+  /* Свет меняется кругом от нажатия (`Night.tsx`): новое раскрывается поверх
+     старого, само старое стоит. */
+  :root[data-turning]::view-transition-old(root),
+  :root[data-turning]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
   }
 
   ::selection {
@@ -415,7 +450,7 @@
 }
 
 /*
- * Движение пульта-айсберга (`Pult.tsx`, `PultScene.tsx`) и фразы дня
+ * Движение погоды (`Snowfall.tsx`), поздравлений и фразы дня
  * (`DailySplash.tsx`).
  *
  * Здесь, а не в `tailwind.config`: часть анимаций задаётся инлайн-стилем (у
@@ -423,42 +458,6 @@
  * классов, которые увидел в коде. Всё — `transform`, `opacity` и `filter`, и
  * всё гасит общее правило `prefers-reduced-motion` выше.
  */
-
-/* Кольцо от ядра на вершине: рождается точкой и тает, дойдя до полутора размеров. */
-@keyframes aura-ring {
-  from {
-    transform: translate(-50%, -50%) scale(0.06);
-    opacity: 0.95;
-  }
-  to {
-    transform: translate(-50%, -50%) scale(1.5);
-    opacity: 0;
-  }
-}
-
-/* Кольцо от ядра на набранную букву: одно и короткое. */
-@keyframes aura-ping {
-  from {
-    transform: translate(-50%, -50%) scale(0.05);
-    opacity: 0.9;
-  }
-  to {
-    transform: translate(-50%, -50%) scale(0.75);
-    opacity: 0;
-  }
-}
-
-/* Набранная буква выпрыгивает: крупнее и прозрачнее — и на место. */
-@keyframes type-pop {
-  from {
-    transform: translateY(0.12em) scale(1.35);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
 
 /* Фраза дня разбивается от места нажатия: трещины бегут, осколки падают. */
 @keyframes crack-in {
@@ -511,24 +510,6 @@
   }
 }
 
-/* Слово рутины тонет и чуть сносится — и всплывает обратно, `alternate`. */
-@keyframes undertow {
-  from {
-    transform: translate(0, -70%);
-  }
-  to {
-    transform: translate(8px, -20%);
-  }
-}
-
-/* Погода в пульте проступает, а не вспыхивает: ответ с ней приходит, когда
-   пульт уже открыт. */
-@keyframes weather-in {
-  from {
-    opacity: 0;
-  }
-}
-
 /* Слой дождя или снега едет вниз ровно на свою плитку (`--tile`): шов не виден. */
 @keyframes sky-fall {
   from {
@@ -571,35 +552,6 @@
   }
 }
 
-/* Клубы тумана плывут на полширины полосы и обратно, `alternate`. */
-@keyframes fog-drift {
-  to {
-    transform: translateX(-25%);
-  }
-}
-
-/* Свет сквозь воду качается вместе с рябью наверху. */
-@keyframes ray-sway {
-  from {
-    transform: translateX(-2.5%);
-  }
-  to {
-    transform: translateX(2.5%);
-  }
-}
-
-/* Дорожка луны на воде дрожит: рябь то растягивает её, то собирает. */
-@keyframes glint {
-  from {
-    transform: scaleX(0.8);
-    opacity: 0.65;
-  }
-  to {
-    transform: scaleX(1.15);
-    opacity: 1;
-  }
-}
-
 /* Слово фразы дня: проступает из размытия и чуть поднимается. CSS, а не
    framer: фраза рисуется сервером, и анимация должна начаться до того, как
    страница оживёт, — иначе на медленном телефоне первые секунды экран пустой. */
@@ -623,38 +575,6 @@
   }
   50% {
     opacity: 0.8;
-  }
-}
-
-/* Отколотая часть слоя: в единицах растянутого SVG, где высота слоя — 100. */
-@keyframes calve {
-  to {
-    transform: translate(1.5px, 9px);
-    opacity: 0.85;
-  }
-}
-
-@keyframes shard-sink {
-  from {
-    transform: translate(0, 0) rotate(0deg);
-    opacity: 1;
-  }
-  to {
-    transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
-    opacity: 0;
-  }
-}
-
-@keyframes ice-shudder {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-2px);
-  }
-  75% {
-    transform: translateX(2px);
   }
 }
 
@@ -717,5 +637,48 @@ html[data-cinema-feed] {
   }
   50% {
     opacity: 0.28;
+  }
+}
+
+/* Карточка ивента в новостях (1.91): по ней проходит блик, а красное в шаре
+   качается. Свечение — заливкой, не тенью. */
+@keyframes event-glint {
+  0%,
+  55% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  90%,
+  100% {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+
+@keyframes event-wave {
+  to {
+    transform: translateX(24px);
+  }
+}
+
+.event-card::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgb(var(--ice) / 0.16), transparent);
+  animation: event-glint 5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.event-wave {
+  animation: event-wave 3.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-card::after {
+    display: none;
+  }
+
+  .event-wave {
+    animation: none;
   }
 }

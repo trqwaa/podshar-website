@@ -10,6 +10,7 @@ import { dayKey, shiftDay } from '@/lib/calendar/scales';
 import { compareToday } from '@/lib/games-board';
 import { brawler, dotaHero } from '@/lib/game-catalog';
 import { activeAccount, currentBrawl, currentDota } from '@/lib/games';
+import { folderForBatch, folderIn, photoIn, photoToGallery, type PhotoMessage } from './photos';
 import { json, slangState, type SlangState } from './slang';
 import { addWords, emptyWeek, pickSlang, seenFrom, weekOf, wordsOf, type Slang, type WeekCounts } from './words';
 
@@ -26,11 +27,14 @@ import { addWords, emptyWeek, pickSlang, seenFrom, weekOf, wordsOf, type Slang, 
  *   частые слова, пишет их в группу и отдаёт мопсу на сайте в бриф;
  * - `/games` — кто сегодня во что катал: дота и бравл, из тех же снимков,
  *   что доска игр; кто сегодня не играл — когда играл последний раз;
- * - `/slang` — новые слова последних недель.
+ * - `/slang` — новые слова последних недель;
+ * - **фото** в личку — в галерею сайта, `/photo` ответом на фото — то же из
+ *   группы (1.90, `photos.ts`).
  *
  * Всё лежит в `countdowns`, без миграций: `tg-link:<userId>` (номер в телеге),
- * `tg-code:<хеш>`, `tg-chat`, `tg-words:<неделя>`, `tg-seen`, `tg-slang`.
- * Удаляя человека, убери его `tg-link:`.
+ * `tg-code:<хеш>`, `tg-chat`, `tg-words:<неделя>`, `tg-seen`, `tg-slang`,
+ * `tg-batch:<номер в телеге>` (последние фото). Удаляя человека, убери его
+ * `tg-link:` и `tg-batch:`.
  *
  * Отвечает только своим: в привязанной группе или в личке с привязанным.
  * Остальное молча игнорирует — бот публичный, найти его может кто угодно.
@@ -76,13 +80,11 @@ const say = (chatId: number, text: string, replyTo?: number) =>
 // ─── Кто есть кто ───────────────────────────────────────────────────────────
 
 type TgUser = { id: number; is_bot?: boolean; username?: string; first_name?: string; language_code?: string };
-type TgMessage = {
-  message_id: number;
+type TgMessage = PhotoMessage & {
   from?: TgUser;
   chat: { id: number; type: 'private' | 'group' | 'supergroup' | 'channel' };
-  date: number;
   text?: string;
-  caption?: string;
+  reply_to_message?: TgMessage;
 };
 export type TgUpdate = { update_id: number; message?: TgMessage };
 
@@ -299,7 +301,8 @@ export async function handleUpdate(update: TgUpdate) {
   const chat = await boundChat();
 
   // Команда: «/games» или «/games@podshar_mopsik_bot». Чужому боту — не нам.
-  const command = text.match(/^\/([a-z_]+)(?:@(\w+))?(?:\s+(.*))?$/i);
+  // У фото текст лежит в подписи: «/photo» можно написать и там.
+  const command = (text || (message.caption ?? '').trim()).match(/^\/([a-z_]+)(?:@(\w+))?(?:\s+(.*))?$/i);
   if (command) {
     const [, name, target, rest] = command;
     if (target && botName() && target.toLowerCase() !== botName()!.toLowerCase()) return;
@@ -333,8 +336,40 @@ export async function handleUpdate(update: TgUpdate) {
       const { list } = await slangState();
       return reply(list.length ? t('slangList', { words: list.slice(0, 15).map((s) => s.w).join(', ') }) : t('slangEmpty'));
     }
+    if (name === 'photo') {
+      const own = Boolean(photoIn(message));
+      const source = own ? message : message.reply_to_message;
+      if (!source || !photoIn(source)) return reply(t('photoHow'));
+      // Фото принадлежит тому, кто его прислал; не привязан — тому, кто попросил.
+      const owner = (source.from && !source.from.is_bot ? await memberOf(source.from.id) : null) ?? member;
+      return photoToGallery({
+        message: source,
+        tgId: message.from.id,
+        owner,
+        locale: localeOf(member, message.from),
+        // «/photo #лето»: папка из команды, подпись — от самого фото.
+        caption: [own ? '' : source.caption, rest].filter(Boolean).join(' '),
+        isGroup,
+        replyTo: message.message_id,
+        t,
+        call
+      });
+    }
     if (name === 'help' || name === 'start') return reply(t('help'));
     return;
+  }
+
+  // Личка: фото — в галерею, «#лето» следом — в папку.
+  if (message.chat.type === 'private') {
+    const hasPhoto = Boolean(photoIn(message));
+    const tag = hasPhoto ? null : folderIn(text);
+    if (!hasPhoto && !(tag?.folder && !tag.rest)) return;
+    const member = await memberOf(message.from.id);
+    const locale = localeOf(member, message.from);
+    const t = await texts(locale);
+    if (!member) return void (await say(message.chat.id, t('notLinked')));
+    if (tag?.folder) return folderForBatch(message.from.id, message.chat.id, tag.folder, t, call);
+    return photoToGallery({ message, tgId: message.from.id, owner: member, locale, caption: message.caption ?? '', isGroup: false, t, call });
   }
 
   // Обычное сообщение: считаем слова, только в своей группе.

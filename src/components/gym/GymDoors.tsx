@@ -487,7 +487,7 @@ export function GymDoors({
         {ORDER.filter((room) => room !== current).map((room) => (
           <Link key={room} href={{ pathname: PATH[room], query }} className="group block-card ps-press flex flex-col overflow-hidden outline-none hover:border-ink focus-visible:ring-2 focus-visible:ring-ink">
             <span className="relative block">
-              <svg viewBox="0 0 240 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true" className="block aspect-[2/1] w-full sm:aspect-auto sm:h-36 lg:h-44">
+              <svg data-day="" viewBox="0 0 240 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true" className="block aspect-[2/1] w-full sm:aspect-auto sm:h-36 lg:h-44">
                 <Wall mood={mood} room={room} />
                 {room === 'training' ? <Rack trained={trained} /> : room === 'food' ? <Fridge food={food} /> : <Mattress mood={mood} />}
               </svg>

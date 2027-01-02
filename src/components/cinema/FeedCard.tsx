@@ -97,6 +97,8 @@ export const FeedCard = memo(function FeedCard({
   return (
     <article
       {...shell}
+      // Кадр фильма тёмный всегда, подписи на нём светлые — и ночью тоже.
+      data-day=""
       aria-label={t('feed.card', { n: index + 1, total })}
       // Нажатие на карточку (мимо кнопок и ссылок) — пауза трейлера, как в тиктоке.
       onClick={(e) => {

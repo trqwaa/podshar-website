@@ -111,7 +111,7 @@ export function Modal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2, ease: 'easeOut' }}
-        className="fixed inset-0 cursor-default touch-none bg-ink/25 backdrop-blur-[3px]"
+        className="fixed inset-0 cursor-default touch-none bg-veil/25 backdrop-blur-[3px]"
       />
 
       <motion.div

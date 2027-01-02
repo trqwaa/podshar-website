@@ -88,6 +88,12 @@ export const IMPORTS = ['gym.imports', 'gym.strong', 'gym.fatsecret', 'gym.sleep
  */
 export const CINEMA = ['cinema'] as const;
 
+/** Галерея (`/gallery`, 1.90) — свой провайдер в своём layout. */
+export const GALLERY = ['gallery'] as const;
+
+/** Магазин (`/shop`, 1.91) — свой провайдер на своей странице. Пульт и аватарки читают общий. */
+export const SHOP = ['shop', 'pult', 'nav'] as const;
+
 type Tree = { [key: string]: string | Tree };
 
 export async function clientMessages(locale: Locale, paths: readonly string[]): Promise<Tree> {

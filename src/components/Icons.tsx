@@ -290,3 +290,41 @@ export function UploadIcon(props: IconProps) {
     </Frame>
   );
 }
+
+/** Карточка с горой и солнцем — галерея. */
+export function PhotoIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <rect x="2" y="3" width="12" height="10" rx="1.4" />
+      <path d="m2.4 11.4 3.3-3.3 2.4 2.4 1.9-1.9 3.6 3.4" />
+      <circle cx="10.6" cy="5.9" r=".9" />
+    </Frame>
+  );
+}
+
+/** Папка. */
+export function FolderIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M2 4.6a1 1 0 0 1 1-1h3.2l1.5 1.7H13a1 1 0 0 1 1 1v5.9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+    </Frame>
+  );
+}
+
+/** Плюс — завести новое. */
+export function PlusIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="M8 3v10M3 8h10" />
+    </Frame>
+  );
+}
+
+/** Галочка — выбрано. */
+export function CheckIcon(props: IconProps) {
+  return (
+    <Frame {...props}>
+      <path d="m3.4 8.4 3.1 3.1 6.1-7" />
+    </Frame>
+  );
+}

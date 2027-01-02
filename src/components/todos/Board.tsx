@@ -376,6 +376,8 @@ function Note({
       // смена состояния в этот же момент перерисовывает записку и роняет
       // только что начатый жест. Тот же урок, что у окна мопса.
       onClick={onSelect}
+      // Бумага и ночью бумага: светлая, с тёмными буквами.
+      data-day=""
       className={`${narrow ? 'relative mb-2 w-full' : 'absolute left-0 top-0 will-change-transform'} ${
         PAPER[note.color]
       } flex flex-col rounded-sm p-2 pt-4 ${

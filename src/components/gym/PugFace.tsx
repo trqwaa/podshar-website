@@ -68,7 +68,7 @@ export function PugFace({ face, className = '', title }: { face: Face; className
   const lid = lids[face];
 
   return (
-    <svg viewBox="0 0 120 120" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true} className={className}>
+    <svg data-day="" viewBox="0 0 120 120" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true} className={className}>
       {face === 'overslept' ? <path d="M56 14C52 4 60 2 60 10C62 2 70 4 64 14" className="stroke-pug-mask" strokeWidth={2.2} fill="none" /> : null}
 
       <ellipse cx={60} cy={62} rx={48} ry={46} className={`${SKIN} stroke-ink`} strokeWidth={2.5} />

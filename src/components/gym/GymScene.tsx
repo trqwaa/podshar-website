@@ -773,6 +773,8 @@ function Basement({ L, ...s }: Shared & { L: Layout }) {
   return (
     <div
       ref={room}
+      // В подвале свой свет и своя ночь, ночь сайта их не касается.
+      data-day=""
       className={`${id} ${s.music ? 'gs-music' : ''} relative w-full overflow-hidden rounded-[10px] [container-type:inline-size]`}
       style={{ aspectRatio: `${w} / ${h}` }}
       aria-label={s.sceneLabel}

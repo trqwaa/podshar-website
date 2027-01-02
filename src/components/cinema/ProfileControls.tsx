@@ -48,7 +48,7 @@ export function FavouritePicker({ slot, current, choices }: { slot: 'movie' | 's
       {open
         ? createPortal(
             <div role="dialog" aria-modal="true" aria-label={t(slot === 'movie' ? 'favMovie' : 'favSeries')} className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center">
-              <button type="button" aria-label={t('favClose')} onClick={() => setOpen(false)} className="absolute inset-0 cursor-default bg-ink/50" />
+              <button type="button" aria-label={t('favClose')} onClick={() => setOpen(false)} className="absolute inset-0 cursor-default bg-veil/50" />
               <div className="relative flex max-h-[80dvh] w-full max-w-md flex-col gap-3 rounded-t-block border-2 border-rule bg-surface p-4 sm:rounded-block">
                 <p className="ps-label">{t(slot === 'movie' ? 'favMovie' : 'favSeries')}</p>
                 {choices.length ? (

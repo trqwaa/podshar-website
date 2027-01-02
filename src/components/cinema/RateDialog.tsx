@@ -201,7 +201,7 @@ export function RateDialog({
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-labelledby={`rate-${id}`} className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center">
-      <button type="button" tabIndex={-1} aria-label={t('close')} onClick={onClose} className="absolute inset-0 cursor-default bg-ink/50" />
+      <button type="button" tabIndex={-1} aria-label={t('close')} onClick={onClose} className="absolute inset-0 cursor-default bg-veil/50" />
       <div
         ref={panel}
         tabIndex={-1}

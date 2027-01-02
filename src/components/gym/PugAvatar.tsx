@@ -38,7 +38,7 @@ const AVATAR_FACE: Frame = new Map([
 export function PugAvatar({ className = '', title }: { className?: string; title?: string }) {
   const clip = `pa${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
-    <svg viewBox="0 0 120 120" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true} className={className}>
+    <svg data-day="" viewBox="0 0 120 120" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true} className={className}>
       <defs>
         <clipPath id={clip}>
           <path d={TRAPS} />

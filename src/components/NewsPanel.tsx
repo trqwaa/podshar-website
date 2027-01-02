@@ -139,6 +139,20 @@ export function NewsPanel({ news, className = '' }: { news: News; className?: st
           двадцать строк вытянула бы колонку, а с ней и кнопку. */}
       <ScrollPane label={t('label')} className="h-80 md:h-72">
         <div className="flex flex-col gap-5">
+          {news.event ? (
+            <Link
+              href="/shop"
+              className="event-card relative flex items-center gap-4 overflow-hidden rounded-block bg-deep px-4 py-4 text-ice dark:bg-sunk transition-opacity duration-180 hover:opacity-90"
+            >
+              <Ball level={news.event.level} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm opacity-80">{t('shopKicker')}</span>
+                <span className="block text-base font-semibold leading-snug">{news.event.title}</span>
+                <span className="block text-sm tabular-nums opacity-80">{news.event.line}</span>
+              </span>
+            </Link>
+          ) : null}
+
           {news.askBirthday ? (
             <Link
               href="/profile#birthday"
@@ -214,6 +228,25 @@ export function NewsPanel({ news, className = '' }: { news: News; className?: st
         </div>
       </ScrollPane>
     </section>
+  );
+}
+
+/** Шар из магазина: красное в стекле стоит на той же высоте, что и там. */
+function Ball({ level }: { level: number }) {
+  // Капля на дне видна и при первом килограмме: пустой шар читался бы поломкой.
+  const top = 44 - 40 * (level > 0 ? 0.06 + level * 0.94 : 0);
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true" className="h-12 w-12 shrink-0">
+      <clipPath id="event-ball">
+        <circle cx="24" cy="24" r="20" />
+      </clipPath>
+      <circle cx="24" cy="24" r="20" className="fill-ice/10" />
+      <g clipPath="url(#event-ball)">
+        <path className="event-wave fill-bulb-red" d={`M-24 ${top}q6-3 12 0t12 0 12 0 12 0 12 0 12 0 12 0 12 0V60H-24Z`} />
+      </g>
+      <circle cx="24" cy="24" r="21" className="fill-none stroke-ice/50" strokeWidth="1.5" />
+      <path d="M12 18a13 13 0 0 1 8-7" className="fill-none stroke-ice/80" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 

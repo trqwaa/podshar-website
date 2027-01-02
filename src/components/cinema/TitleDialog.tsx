@@ -142,7 +142,7 @@ export function TitleDialog({
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-labelledby="title-dialog-name" className="fixed inset-0 z-[55] flex items-end justify-center sm:items-center sm:p-4">
-      <button type="button" tabIndex={-1} aria-label={t('close')} onClick={onClose} className="absolute inset-0 cursor-default bg-ink/55" />
+      <button type="button" tabIndex={-1} aria-label={t('close')} onClick={onClose} className="absolute inset-0 cursor-default bg-veil/55" />
       <div
         ref={panel}
         tabIndex={-1}

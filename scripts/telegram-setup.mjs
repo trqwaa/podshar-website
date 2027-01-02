@@ -33,10 +33,10 @@ async function call(method, body) {
 await call('setWebhook', { url, secret_token: secret, allowed_updates: ['message'], drop_pending_updates: true });
 
 const COMMANDS = {
-  ru: [['games', 'кто сегодня во что катал'], ['slang', 'новые слова из чата'], ['here', 'считать слова в этой группе'], ['help', 'что я умею']],
-  uk: [['games', 'хто сьогодні у що грав'], ['slang', 'нові слова з чату'], ['here', 'рахувати слова в цій групі'], ['help', 'що я вмію']],
-  en: [['games', 'who played what today'], ['slang', 'new words from the chat'], ['here', 'count words in this group'], ['help', 'what i do']],
-  de: [['games', 'wer heute was gespielt hat'], ['slang', 'neue wörter aus dem chat'], ['here', 'wörter in dieser gruppe zählen'], ['help', 'was ich kann']]
+  ru: [['photo', 'ответом на фото — забрать в галерею'], ['games', 'кто сегодня во что катал'], ['slang', 'новые слова из чата'], ['here', 'считать слова в этой группе'], ['help', 'что я умею']],
+  uk: [['photo', 'відповіддю на фото — забрати в галерею'], ['games', 'хто сьогодні у що грав'], ['slang', 'нові слова з чату'], ['here', 'рахувати слова в цій групі'], ['help', 'що я вмію']],
+  en: [['photo', 'reply to a photo to save it to the gallery'], ['games', 'who played what today'], ['slang', 'new words from the chat'], ['here', 'count words in this group'], ['help', 'what i do']],
+  de: [['photo', 'auf ein foto antworten, ab in die galerie'], ['games', 'wer heute was gespielt hat'], ['slang', 'neue wörter aus dem chat'], ['here', 'wörter in dieser gruppe zählen'], ['help', 'was ich kann']]
 };
 for (const [lang, list] of Object.entries(COMMANDS)) {
   const commands = list.map(([command, description]) => ({ command, description }));

@@ -122,7 +122,7 @@ export function Birthday({ words }: { words: BirthdayWords }) {
           role="dialog"
           aria-modal="true"
           aria-label={words.dialog}
-          className="fixed inset-0 z-[95] grid place-items-center overflow-hidden bg-ink/55 px-4"
+          className="fixed inset-0 z-[95] grid place-items-center overflow-hidden bg-veil/55 px-4"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.25 } }}

@@ -9,6 +9,8 @@ import { rangeEvents, zurichMidnight, type CalendarEvent } from '@/lib/calendar/
 import { ZONE, dayKey, shiftDay } from '@/lib/calendar/scales';
 import { prisma } from '@/lib/db';
 import { PATCHES } from '@/lib/patches';
+import { GOAL_KG } from '@/lib/shop/catalog';
+import { shopPulse } from '@/lib/shop/data';
 
 /**
  * Новости сайта на главной: что скоро в календаре и что нового у остальных.
@@ -70,6 +72,8 @@ export type News = {
    * в плитке: владелец просил, чтобы это было заметно (26 октября 2026).
    */
   askBirthday: boolean;
+  /** Магазин открыт — карточка ивента первой (решение владельца, 2 января 2027). */
+  event: { title: string; line: string; level: number } | null;
 };
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -200,8 +204,40 @@ const workoutsDone: Source = async ({ userId, since, t, dayAt }) => {
   }));
 };
 
+/**
+ * Кто закинул фото (1.90). Пачка — одна строка: сорок фото с дня рождения не
+ * должны вытеснить из ленты всё остальное. Пачка — это фото одного человека,
+ * между которыми меньше часа. Ссылка — на последнее из них.
+ */
+const photosAdded: Source = async ({ userId, since, t, dayAt }) => {
+  const rows = await prisma.galleryPhoto.findMany({
+    where: { createdAt: { gte: since }, uploaderId: { not: userId } },
+    orderBy: { createdAt: 'desc' },
+    take: 500,
+    select: { id: true, createdAt: true, uploaderId: true, uploader: { select: { displayName: true, avatarPreset: true } } }
+  });
+  const packs: { first: (typeof rows)[number]; last: number; n: number }[] = [];
+  for (const row of rows) {
+    const at = row.createdAt.getTime();
+    const pack = packs.find((p) => p.first.uploaderId === row.uploaderId && p.last - at < 3600_000);
+    if (pack) {
+      pack.n++;
+      pack.last = at;
+    } else packs.push({ first: row, last: at, n: 1 });
+  }
+  return packs.slice(0, FEED_LIMIT).map(({ first, n }) => ({
+    id: `photo:${first.id}`,
+    at: first.createdAt.getTime(),
+    who: person(first.uploader),
+    mine: false,
+    text: t('photos', { n }),
+    when: dayAt(first.createdAt, true),
+    href: `/gallery?photo=${first.id}`
+  }));
+};
+
 /** Источники ленты. Новое приложение — новая функция выше и строчка здесь. */
-const SOURCES: Source[] = [eventsAdded, notesPinned, patchesReleased, workoutsDone];
+const SOURCES: Source[] = [eventsAdded, notesPinned, patchesReleased, workoutsDone, photosAdded];
 
 export async function newsFor({ userId, locale }: { userId: string; locale: Locale }): Promise<News> {
   const t: Translate = await getTranslations({ locale, namespace: 'news' });
@@ -227,12 +263,21 @@ export async function newsFor({ userId, locale }: { userId: string; locale: Loca
           ? t('yesterday')
           : fmt.format(at).replace(',', '').toLocaleLowerCase(locale);
 
+  const eventCard = (shop: { total: number; ball: boolean }): News['event'] => {
+    const tonnes = (kg: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(kg / 1000);
+    return {
+      title: t(shop.ball ? 'shopBall' : 'shopTitle'),
+      line: shop.ball ? t('shopBallLine') : t('shopLine', { t: tonnes(shop.total), goal: tonnes(GOAL_KG) }),
+      level: Math.min(1, shop.total / GOAL_KG)
+    };
+  };
+
   const dayAt = (at: Date, withTime: boolean) => {
     const day = dayWord(dayKey(at), short, at);
     return withTime ? t('at', { day, time: clock.format(at) }) : day;
   };
 
-  if (!authConfigured()) return { next: null, days: [], feed: [], now: now.getTime(), askBirthday: false };
+  if (!authConfigured()) return { next: null, days: [], feed: [], now: now.getTime(), askBirthday: false, event: null };
 
   // ── Скоро в календаре ──
   const keys = Array.from({ length: AHEAD_DAYS }, (_, i) => shiftDay(todayKey, i));
@@ -284,7 +329,7 @@ export async function newsFor({ userId, locale }: { userId: string; locale: Loca
 
   // ── Что нового ──
   const ctx: Context = { userId, locale, now, since: new Date(now.getTime() - FEED_DAYS * 86_400_000), t, dayAt };
-  const [parts, born] = await Promise.all([
+  const [parts, born, shop] = await Promise.all([
     Promise.all(
       SOURCES.map((source) =>
         source(ctx).catch((error) => {
@@ -294,12 +339,13 @@ export async function newsFor({ userId, locale }: { userId: string; locale: Loca
         })
       )
     ),
-    userId ? hasBirthday(userId) : true
+    userId ? hasBirthday(userId) : true,
+    userId ? shopPulse(userId).catch(() => null) : null
   ]);
   const feed = parts
     .flat()
     .sort((a, b) => b.at - a.at)
     .slice(0, FEED_LIMIT);
 
-  return { next: next ?? nextAllDay, days, feed, now: now.getTime(), askBirthday: !born };
+  return { next: next ?? nextAllDay, days, feed, now: now.getTime(), askBirthday: !born, event: shop?.phase === 'open' ? eventCard(shop) : null };
 }

@@ -1,0 +1,118 @@
+/*
+ * Пульт: слова-кнопки поверх сцены. Ни плашек, ни рамок — разделы это сами
+ * слова, и двигаются они тоже словами: выбранное растёт, соседи расступаются,
+ * буквы живут по правилам своей темы.
+ *
+ * Двигается всё через `transform`, `translate`, `scale` и `opacity`: раскладка
+ * не считается заново ни на одном кадре.
+ */
+
+.sheet { --fg: var(--ink); --top: var(--ink); --ease: cubic-bezier(0.22, 1, 0.36, 1); background: rgb(var(--canvas)); color: rgb(var(--fg)); overflow: hidden; }
+.sheet[data-list='pale'] { --fg: var(--ice); }
+.sheet[data-head='pale'] { --top: var(--ice); }
+
+/* Цвет темы, пока сцена собирается, — и всё, что видно, если браузер не рисует WebGL. */
+.back { position: absolute; inset: 0; background: rgb(var(--canvas)); }
+.sheet[data-theme='ice'] .back { background: linear-gradient(rgb(var(--ice)) 27%, rgb(var(--deep)) 27.2%); }
+.sheet[data-theme='ice'][data-dark] .back { background: linear-gradient(rgb(var(--deep) / 0.82) 27%, rgb(var(--deep)) 27.2%), rgb(var(--ice)); }
+.sheet:not([data-theme='ice'])[data-dark] .back, .sheet[data-theme='hill'] .back { background: rgb(var(--deep)); }
+
+.scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; outline: none; padding: calc(max(8.5vh, env(safe-area-inset-top)) + clamp(2.6rem, 5.2vw, 4.5rem) * 1.05 + clamp(20px, 5.5vh, 58px)) clamp(20px, 5.2vw, 88px) 0; }
+.scroll::-webkit-scrollbar { display: none; }
+.sheet[data-theme='ice'] .scroll { padding-top: max(30.5vh, 190px); }
+
+.head { position: absolute; inset: 0 0 auto; z-index: 2; pointer-events: none; padding: max(8.5vh, env(safe-area-inset-top)) clamp(20px, 5.2vw, 88px) 0; color: rgb(var(--top)); transition: color 0.5s; }
+.ask { position: relative; width: min(100%, 11em); font-size: clamp(2.6rem, 5.2vw, 4.5rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1.05; }
+.ask input { pointer-events: auto; width: 100%; border: 0; padding: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; outline: none; caret-color: rgb(var(--reactor)); }
+.ask input::placeholder { color: inherit; opacity: 1; transition: opacity 0.2s; }
+.ask input:focus::placeholder { opacity: 0.45; }
+
+.tools { position: absolute; z-index: 3; top: max(1rem, env(safe-area-inset-top)); right: clamp(12px, 2.4vw, 32px); display: flex; gap: 0.25rem; color: rgb(var(--top)); transition: color 0.5s; }
+.tools button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 0.6rem; border-radius: 999px; font-size: 0.9375rem; font-weight: 600; opacity: 0.72; transition: opacity 0.2s, rotate 0.5s var(--ease); }
+.tools button:hover, .tools button:focus-visible { opacity: 1; }
+.tools .close:hover { rotate: 90deg; }
+
+.nav { position: relative; width: min(100%, 34rem); }
+.list { list-style: none; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+/* --s, --y — рост и отступ соседа, --push — на сколько ответу подвинуться от выросшего слова. */
+.row { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 1rem; padding: 0.4rem 0; cursor: pointer; opacity: 0.84; translate: 0 var(--y, 0); transition: opacity 0.35s, translate 0.5s var(--ease); -webkit-tap-highlight-color: transparent; }
+.row[data-on] { opacity: 1; }
+.row[data-off] { opacity: 0.22; }
+.name { white-space: nowrap; font-size: clamp(1.375rem, 1.9vw, 1.6875rem); font-weight: 600; letter-spacing: -0.025em; line-height: 1.25; transform-origin: 0 62%; transform: translateX(var(--in, 0)) scale(var(--s, 1)); transition: transform 0.5s var(--ease); }
+.answer { min-width: 0; font-size: 0.9375rem; font-weight: 500; opacity: 0.82; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transform: translateX(calc(var(--push, 0px) + var(--in, 0px))); transition: transform 0.5s var(--ease), opacity 0.35s; }
+.row[data-on] { --in: 1.35rem; }
+.here { opacity: 0.6; }
+
+.letter { display: inline-block; font-style: normal; white-space: pre; transform-origin: 50% 80%; scale: calc(1 + var(--p, 0) * 0.2); translate: 0 calc(var(--p, 0) * -0.07em); transition: scale 0.18s ease-out, translate 0.18s ease-out; }
+
+/* У каждой темы своё лицо: `--face` кладёт `pult/fonts.ts`. Пока шрифт едет, слова стоят общим. */
+.sheet:is([data-theme='core'], [data-theme='swarm']) :is(.name, .ask) { font-family: var(--face, var(--font-sans)), var(--font-sans), sans-serif; }
+.sheet[data-theme='hill'] :is(.name, .ask) { font-family: var(--face, Georgia), Georgia, serif; }
+.sheet[data-theme='core'] .name { font-size: clamp(1.125rem, 1.5vw, 1.375rem); font-weight: 500; letter-spacing: -0.05em; line-height: 1.5; }
+.sheet[data-theme='core'] .ask { font-size: clamp(2.1rem, 4.3vw, 3.7rem); font-weight: 400; letter-spacing: -0.07em; line-height: 1.35; }
+.sheet[data-theme='swarm'] .name { font-size: clamp(1.75rem, 2.35vw, 2.05rem); font-weight: 560; letter-spacing: 0.015em; line-height: 1; font-variation-settings: 'ELGR' 1, 'ELSH' 8; }
+.sheet[data-theme='swarm'] .ask { font-size: clamp(3.3rem, 6.6vw, 5.6rem); font-weight: 380; letter-spacing: 0; line-height: 0.9; font-variation-settings: 'ELGR' 1, 'ELSH' 8; }
+.sheet[data-theme='hill'] .name { font-size: clamp(1.5rem, 2.05vw, 1.8rem); font-weight: 400; letter-spacing: -0.01em; }
+.sheet[data-theme='hill'] .ask { font-weight: 400; letter-spacing: -0.03em; }
+
+/* Лёд: выбранное слово всплыло и качается на воде. */
+.sheet[data-theme='ice'] .row[data-on] .letter { animation: bob 2.9s ease-in-out calc(var(--i) * -0.21s) infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0.018em) rotate(-0.9deg); } 50% { transform: translateY(-0.065em) rotate(0.9deg); } }
+
+/* Ядро: слово тянет к дыре — чем ближе буква, тем сильнее. */
+.sheet[data-theme='core'] .letter { transition: transform 0.6s var(--ease), scale 0.18s ease-out, translate 0.18s ease-out; }
+.sheet[data-theme='core'] .row[data-on] .letter { transform: translateX(calc(var(--i) * var(--i) * 0.0052em)) skewX(calc(var(--i) * -1.35deg)) scaleX(calc(1 + var(--i) * 0.017)); animation: pull 2.6s ease-in-out calc(var(--i) * 0.07s) infinite; }
+@keyframes pull { 0%, 70%, 100% { opacity: 1; } 84% { opacity: calc(1 - var(--i) * 0.045); } }
+
+/* Рой: слово собирается из разлетевшихся букв. */
+.sheet[data-theme='swarm'] .row[data-on] .letter { animation: gather 0.62s cubic-bezier(0.2, 0.9, 0.3, 1.1) calc(var(--r) * 0.14s) backwards, hum 1.7s ease-in-out calc(var(--r) * -1.7s) infinite; }
+@keyframes gather { 0% { opacity: 0; filter: blur(5px); transform: translate(calc((var(--r) - 0.5) * 2.6em), calc((var(--q) - 0.5) * 2.2em)) rotate(calc((var(--r) - 0.5) * 160deg)) scale(0.3); } }
+@keyframes hum { 0%, 100% { transform: none; } 50% { transform: translate(calc((var(--q) - 0.5) * 0.05em), calc((var(--r) - 0.5) * 0.07em)); } }
+
+/* Сайлент хилл: вывеска, в которой коротит. Одна буква держится на одном гвозде. */
+.sheet[data-theme='hill'] .row[data-on] .letter { animation: short 3.7s steps(1) calc(var(--r) * -3.7s) infinite; }
+.sheet[data-theme='hill'] .row[data-on] .letter[data-loose] { transform-origin: 12% 12%; animation: dangle 3.1s ease-in-out infinite; }
+@keyframes short { 0%, 7%, 11%, 46%, 49%, 52%, 100% { opacity: 1; } 5%, 9% { opacity: 0.25; } 47%, 51% { opacity: 0.5; } }
+@keyframes dangle { 0%, 100% { transform: rotate(13deg); } 50% { transform: rotate(21deg); } }
+
+/* Появление: слова приходят по очереди, сверху вниз. */
+.row { animation: come 0.55s var(--ease) calc(var(--n) * 26ms + 180ms) backwards; }
+@keyframes come { from { opacity: 0; transform: translateX(-14px); } }
+
+/* Выбрали: остальные гаснут, слово уходит туда же, куда ныряет сцена. */
+.sheet[data-go] .row:not([data-on]), .sheet[data-go] .head, .sheet[data-go] .tools, .sheet[data-go] .soon, .sheet[data-go] .keys { opacity: 0; transition: opacity 0.2s; }
+.sheet[data-go] .row[data-on] .letter { animation: leave 0.36s cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--i) * 12ms) forwards !important; }
+.sheet[data-go] .answer { opacity: 0; }
+@keyframes leave { to { opacity: 0; transform: translateY(0.9em) rotate(calc((var(--r) - 0.5) * 34deg)); } }
+.sheet[data-theme='core'][data-go] .row[data-on] .letter { animation-name: swallow !important; }
+@keyframes swallow { to { opacity: 0; transform: translateX(calc(7em - var(--i) * 0.3em)) scale(0.2, 0.5) skewX(-40deg); } }
+.sheet[data-theme='swarm'][data-go] .row[data-on] .letter { animation-name: scatter !important; }
+@keyframes scatter { to { opacity: 0; filter: blur(4px); transform: translate(calc((var(--r) - 0.3) * 4em), calc((var(--q) - 0.5) * 3em)) scale(0.3); } }
+.sheet[data-theme='hill'][data-go] .row[data-on] .letter { animation: blackout 0.3s steps(1) calc(var(--r) * 90ms) forwards !important; }
+@keyframes blackout { 0%, 40% { opacity: 1; } 20%, 60% { opacity: 0.15; } 70% { opacity: 0.8; } 80%, 100% { opacity: 0; } }
+
+/* Красная точка — та самая кнопка: едет к выбранному. */
+.dot { position: absolute; z-index: 1; left: 0; top: 0; width: 10px; height: 10px; border-radius: 50%; background: rgb(var(--reactor)); opacity: 0; transition: transform 0.55s var(--ease), opacity 0.3s; pointer-events: none; }
+.dot[data-on] { opacity: 1; }
+.dot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid rgb(var(--reactor)); opacity: 0; animation: ring 2.6s ease-out infinite; }
+@keyframes ring { 0% { transform: scale(0.5); opacity: 0.7; } 70%, 100% { transform: scale(1.9); opacity: 0; } }
+
+.soon { margin: 1.2rem 0 5.5rem; max-width: 31rem; font-size: 0.875rem; line-height: 1.65; font-weight: 500; opacity: 0.66; }
+.keys { position: absolute; z-index: 1; right: clamp(20px, 2.8vw, 40px); bottom: max(1.25rem, env(safe-area-inset-bottom)); font-size: 0.8125rem; font-weight: 500; opacity: 0.5; pointer-events: none; }
+
+@media (max-width: 640px) {
+  .head { padding-top: max(26px, env(safe-area-inset-top)); }
+  .ask { width: calc(100% - 92px); }
+  .sheet[data-theme='ice'] .scroll { padding-top: max(290px, 35vh); }
+  /* Сцена сверху стоит на месте, список едет под ней. */
+  .sheet:not([data-theme='ice']) .scroll { top: max(286px, 36vh); padding-top: 1.4rem; -webkit-mask-image: linear-gradient(transparent, #000 1.75rem); mask-image: linear-gradient(transparent, #000 1.75rem); }
+  .row { grid-template-columns: 1fr; row-gap: 0; padding: 0.42rem 0; }
+  .answer { font-size: 0.875rem; transform: translateX(var(--in, 0px)); }
+  .soon { margin-bottom: 46vh; }
+  .keys { display: none; }
+}
+@media (hover: none) { .keys { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sheet *, .sheet *::after { animation: none !important; transition-duration: 0.01ms !important; }
+}

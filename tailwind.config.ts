@@ -24,6 +24,9 @@ import type { Config } from 'tailwindcss';
  */
 const config: Config = {
   content: ['./src/**/*.{ts,tsx}'],
+  // Ночь на сайте (1.91) — палитрой, а не классами: `dark:` нужен там, где одной
+  // подмены токенов мало, то есть почти нигде.
+  darkMode: ['selector', ':root[data-night]'],
   theme: {
     extend: {
       colors: {
@@ -36,6 +39,8 @@ const config: Config = {
         reactor: 'rgb(var(--reactor) / <alpha-value>)',
         ice: 'rgb(var(--ice) / <alpha-value>)',
         water: 'rgb(var(--water) / <alpha-value>)',
+        // Затемнение под окнами: ночью `ink` светлый и дал бы белёсую пелену.
+        veil: 'rgb(var(--veil) / <alpha-value>)',
         deep: 'rgb(var(--deep) / <alpha-value>)',
         halo: 'rgb(var(--halo) / <alpha-value>)',
         // Исход матча. Значение, а не оттенок палитры — см. globals.css.

@@ -265,6 +265,8 @@ export function DailySplash({
         <motion.div
           key="splash"
           data-splash=""
+          // Светлая она или тёмная, решает `dark`, а не ночь на сайте.
+          data-day=""
           role="dialog"
           aria-modal="true"
           aria-label={label}

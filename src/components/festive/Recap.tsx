@@ -123,6 +123,7 @@ export function Recap({ payload, locale, onClose }: { payload: RecapPayload; loc
   return (
     <div
       ref={root}
+      data-day=""
       role="dialog"
       aria-modal="true"
       aria-label={words.dialog}

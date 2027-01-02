@@ -278,7 +278,7 @@
     "close": "close",
     "footerLove": "made with love by three lovely bastards",
     "footerTelegram": "our Telegram group",
-    "footerRights": "© 2026 podshar · all rights ridiculed, bastards reserved",
+    "footerRights": "© {year} podshar · all rights ridiculed, bastards reserved",
     "drawerTitle": "where to"
   },
   "weather": {
@@ -600,7 +600,8 @@
     "profile": "profile",
     "patches": "patches",
     "trains": "trains",
-    "cinema": "cinema"
+    "cinema": "cinema",
+    "shop": "shop"
   },
   "assistant": {
     "name": "Podshar",
@@ -663,7 +664,8 @@
       "dota": "dota account. paste a steam link, the drawer shows your medal",
       "brawl": "brawl stars account. paste your player tag, cups show up in the drawer",
       "birthday": "birthday. set it once and the site congratulates you on the day",
-      "connections": "connections: sleep from Apple Health and morning notifications from the pug"
+      "connections": "connections: sleep from Apple Health and morning notifications from the pug",
+      "look": "look: day, night or at sunset for the whole site, once the switch is taken in the shop, and the console theme, ice or the one bought with a ball"
     },
     "todos": {
       "here": "the task board. two lists — one shared between the three of you and your own, switch on top",
@@ -713,6 +715,19 @@
       "favourite": "favourite film and favourite series are picked on the profile, from what you rated",
       "curtain": "the curtain at the door. once a visit, then it stays open",
       "afisha": "showtimes: what’s on at arena sihlcity and blue cinema in zurich, what our lot wants first. tap a showing and press c — it’s in the shared calendar"
+    },
+    "gallery": {
+      "here": "the gallery. photos the three of you share: a grid by month, folders, everything full screen. only you lot can see it",
+      "add": "“drop some in”: a hundred photos at once if you like, from a phone or a computer. on a computer, just drop the files on the page",
+      "folders": "folders: shared, anyone can make or rename one. remove a folder and the photos stay",
+      "telegram": "photos through the pug on telegram: send it one in private and it is here. in the group, reply to a photo with “/photo”",
+      "photo": "an open photo: swipe to the next one. only your own can be captioned or deleted. the site strips where it was taken"
+    },
+    "shop": {
+      "here": "the shop. open 2 to 9 january: the three of you lift 50 tonnes, everyone’s ball lights up, and a ball buys one console theme. closed after that",
+      "ball": "the ball: a ticket for one theme. lights up for all three once the gym diary holds 50,000 kg between 2 and 9 january. weight times reps, bodyweight is 40 kg a rep, abs are 15",
+      "themes": "console themes for a ball: core, swarm and silent hill. one per person, for good. no preview. plain ice is everyone’s",
+      "toggle": "night for the whole site and the console: free to take here until 9 january, then everyone has it. switches here, in the profile (“look”) and top right in the console"
     }
   },
   "quotes": {
@@ -1065,7 +1080,32 @@
     "voiceSend": "send when i stop talking",
     "voiceSendOn": "speak, pause three seconds or tap again — the message is sent",
     "voiceSendOff": "what you said lands in the field as text — fix it and send it yourself",
-    "voiceFailed": "didn't save, try again"
+    "voiceFailed": "didn't save, try again",
+    "look": {
+      "title": "light and console",
+      "hint": "changes right away, and only for you.",
+      "light": "light",
+      "day": "day",
+      "night": "night",
+      "sun": "at sunset",
+      "flip": "Switch day and night",
+      "locked": "the switch is in the shop, free.",
+      "take": "get it",
+      "pult": "console",
+      "ice": "ice",
+      "more": "the other themes cost a ball.",
+      "shop": "to the shop",
+      "failed": "that didn’t save. try again"
+    },
+    "groups": {
+      "label": "Settings groups",
+      "look": "look",
+      "me": "about me",
+      "links": "apps",
+      "games": "games",
+      "entry": "sign-in",
+      "owner": "owner only"
+    }
   },
   "reset": {
     "title": "forgot your password",
@@ -1221,7 +1261,6 @@
     "placeholder": "where to?",
     "close": "close",
     "here": "you are here",
-    "soon": "soon",
     "ask": "ask the pug",
     "keys": "↑↓ pick · enter open · esc close · / or ctrl+k from anywhere",
     "answers": {
@@ -1245,12 +1284,20 @@
       "gymNoPlan": "no plan",
       "cinemaRated": "{name}: \"{title}\" — {rating}",
       "cinemaCatalog": "{n, plural, one {# title} other {# titles}} in the catalogue",
-      "cinemaEmpty": "empty — import your ratings"
+      "cinemaEmpty": "empty — import your ratings",
+      "galleryCount": "{n, plural, one {# photo} other {# photos}} · latest: {name}",
+      "galleryEmpty": "empty — add the first one",
+      "shopOpen": "{t} of {goal} t · {n, plural, one {# day left} other {# days left}}",
+      "shopBall": "your ball is lit. pick a theme",
+      "shopClosed": "closed"
     },
     "dog": "the pug",
     "dogHint": "lives at the very bottom. knows what is down there",
-    "deeper": "deeper means more niche",
-    "undertow": "monday · alarm clock · deadline · five more minutes · later · tomorrow, for sure · queue · report · another call · battery 1% · unread · dishes · traffic · homework · laundry · maybe not"
+    "soonList": "soon: {names}",
+    "day": "day",
+    "night": "night",
+    "toDay": "Switch the whole site to day",
+    "toNight": "Switch the whole site to night"
   },
   "news": {
     "label": "news",
@@ -1272,7 +1319,13 @@
     "birthdayTitle": "when is your birthday?",
     "birthdayHint": "a surprise awaits you",
     "workout": "trained: “{title}”, {sets, plural, one {# set} other {# sets}}",
-    "workoutPlain": "trained: {sets, plural, one {# set} other {# sets}}"
+    "workoutPlain": "trained: {sets, plural, one {# set} other {# sets}}",
+    "photos": "to the gallery: {n, plural, one {# photo} other {# photos}}",
+    "shopTitle": "the shop is open until 9 january",
+    "shopLine": "we’re lifting {goal} t together. {t} so far",
+    "shopBall": "your ball is lit",
+    "shopBallLine": "pick a console theme for it",
+    "shopKicker": "event"
   },
   "birthday": {
     "dialog": "Happy birthday",
@@ -2433,6 +2486,73 @@
       "trailer": "trailer ↗"
     }
   },
+  "gallery": {
+    "title": "gallery",
+    "count": "{n, plural, =0 {empty for now} one {# photo} other {# photos}}",
+    "used": "{size} of {limit} used",
+    "add": "drop some in",
+    "pick": "select",
+    "cancel": "cancel",
+    "close": "Close",
+    "save": "save",
+    "create": "create",
+    "more": "more",
+    "again": "try again",
+    "all": "all",
+    "folders": "Folders",
+    "newFolder": "new folder",
+    "folderName": "name it",
+    "rename": "rename",
+    "dropFolder": "remove folder",
+    "dropFolderSure": "sure? photos stay",
+    "noFolder": "no folder",
+    "toFolder": "to a folder",
+    "whichFolder": "which folder",
+    "picked": "{n, plural, =0 {tap the photos} other {# selected}}",
+    "remove": "delete",
+    "removeSure": "really delete?",
+    "removeMine": "delete yours: {n}",
+    "sending": "sending {at} of {of}",
+    "sent": "{n, plural, =0 {nothing new} one {+# photo} other {+# photos}}",
+    "sentNone": "none of it made it",
+    "same": "{n, plural, one {# was already here} other {# were already here}}",
+    "failed": "{n, plural, one {# photo failed:} other {# photos failed:}}",
+    "drop": "drop it here",
+    "dropInto": "drop it into “{folder}”",
+    "empty": "empty. no evidence at all",
+    "emptyHint": "add some from your phone or computer. or send a photo to the pug on telegram, in private, and it ends up here",
+    "emptyFolder": "a folder with nothing in it",
+    "emptyFolderHint": "add photos right here, or select some under “all” and move them in",
+    "off": "photo storage is not connected yet. you can look, there is nowhere to put new ones",
+    "place": "{at} of {of}",
+    "prev": "Previous photo",
+    "next": "Next photo",
+    "download": "Download",
+    "caption": "Caption",
+    "captionAdd": "add a caption",
+    "source": {
+      "telegram": "via the pug on telegram",
+      "camera": "from podshar cam"
+    },
+    "answer": "what the pug said",
+    "alt": "Photo: {name}, {when}",
+    "errors": {
+      "signedOut": "you are signed out. reload the page and sign in",
+      "big": "too heavy, even squeezed",
+      "notImage": "not a photo, or the browser cannot open it",
+      "heic": "heic from an iphone, and a browser on a computer cannot open it. add it from the iphone itself",
+      "full": "out of space. delete something",
+      "off": "storage is not connected",
+      "failed": "did not save. try again",
+      "network": "the network dropped. try again",
+      "gone": "that is gone. reload the page",
+      "notMine": "hands off other people’s photos",
+      "caption": "the caption is too long",
+      "folderName": "give it a proper name, up to 40 letters",
+      "folderTaken": "that folder exists already",
+      "folderMany": "60 folders already. enough"
+    }
+  },
   "telegram": {
     "hello": "hey. i don’t know you yet — link telegram on podshar: profile → connections → telegram bot",
     "helloAgain": "{name}, we’ve met. /help for what i do",
@@ -2442,7 +2562,7 @@
     "notLinked": "i don’t know you. link telegram in your podshar profile",
     "hereNotGroup": "this works in a group, not in private",
     "hereSet": "remembered this chat. i count words — just counts, no messages kept. once a week i’ll say which words are new",
-    "help": "what i do:\n/games — who played what today\n/slang — new words from the chat\n/here — count words in this group\n\ni keep no messages, only how often each word was said. once a week i’ll post what’s new — the pug on the site will know too",
+    "help": "what i do:\nsend me a photo in private — it goes to the gallery on podshar. “#summer” in the caption puts it in a folder\n/photo — reply with this to a photo in the group and i’ll take it to the gallery\n/games — who played what today\n/slang — new words from the chat\n/here — count words in this group\n\ni keep no messages, only how often each word was said. once a week i’ll post what’s new — the pug on the site will know too",
     "gamesTitle": "who played what today",
     "gamesNobody": "nobody played today. productive",
     "noAccounts": "nobody has games linked. that’s in the podshar profile",
@@ -2464,6 +2584,81 @@
     "slangBaseline": "spent the first week learning how you write. from next week i’ll say which words are new",
     "slangNoneWeek": "no new words this week",
     "slangList": "new in the dictionary: {words}",
-    "slangEmpty": "no new words yet. write more"
+    "slangEmpty": "no new words yet. write more",
+    "photoSaved": "delivered. it is here: {url}",
+    "photoSavedIn": "delivered to “{folder}”: {url}",
+    "photoSame": "already have that one: {url}",
+    "photoAlbum": "dragging the album over. it will all be here: {url}",
+    "photoAsk": "which folder? tap one or write your own: #name. no folder needed — just ignore me",
+    "photoMoved": "{n, plural, one {# photo} other {# photos}} → “{folder}”",
+    "photoNoBatch": "photo first, then the folder",
+    "photoHow": "reply “/photo” to the photo you want in the gallery",
+    "photoBad": "not a photo, or i cannot open it",
+    "photoBig": "too heavy, telegram gives me 20 MB at most",
+    "photoOff": "the gallery is not connected yet",
+    "photoFull": "the gallery is out of space",
+    "photoFailed": "dropped it on the way. send it again",
+    "photoMoving": "the album is on its way to “{folder}”"
+  },
+  "shop": {
+    "title": "shop",
+    "until": "open until 9 january · {n, plural, one {# day left} other {# days left}}",
+    "over": "closed. it ran for a week, 2 to 9 january",
+    "soon": "opens on 2 january",
+    "kg": "kg",
+    "progress": "How many kilograms the three of you have lifted",
+    "left": "the goal is {goal} kg between the three of us. {left} to go",
+    "reached": "done! everyone’s ball is lit",
+    "final": "lifted by the three of us in a week",
+    "rules": {
+      "title": "rules",
+      "goal": "{goal} kg between the three of us by 9 january",
+      "count": "every set in the gym diary counts",
+      "ball": "get there and everyone gets a ball",
+      "theme": "a ball is one theme. for good",
+      "small": "no iron: bodyweight 40 kg a rep, abs 15, assisted 30, running 0. not picked by the end of 9 january — the ball goes out.",
+      "ok": "got it"
+    },
+    "pick": "pick one",
+    "themes": "Console themes",
+    "theme": {
+      "core": {
+        "name": "core",
+        "line": "a black hole where the button used to be. pulls in everything, sections included."
+      },
+      "swarm": {
+        "name": "swarm",
+        "line": "forty-six thousand specks. they turn into whatever you look at."
+      },
+      "hill": {
+        "name": "Silent Hill 2 (podshar)",
+        "line": "a town in the fog. the lower you go, the worse it gets. maybe not at night."
+      }
+    },
+    "take": "trade the ball",
+    "sure": "sure about this one? there’s no second",
+    "yes": "yes, take it",
+    "no": "let me think",
+    "needBall": "you need a ball",
+    "closedTheme": "the shop is closed",
+    "hasOther": "you already have {name}",
+    "wear": "put it on",
+    "backToIce": "back to ice",
+    "open": "open the console",
+    "toggle": {
+      "name": "night and day on a button",
+      "line": "turns the whole site and the console dark. free to take now, everyone gets it after 9 january.",
+      "have": "yours. it’s also in your profile and in the console, top right.",
+      "take": "take it",
+      "try": "Try it: day or night",
+      "flip": "Switch day and night for the whole site"
+    },
+    "errors": {
+      "signedOut": "your session ended. log in again",
+      "closed": "the shop has closed",
+      "short": "not enough tonnes yet",
+      "taken": "you already took your theme",
+      "bad": "something broke. try again"
+    }
   }
 }

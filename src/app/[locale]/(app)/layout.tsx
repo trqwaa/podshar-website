@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { NextIntlClientProvider } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 
@@ -8,6 +8,7 @@ import { AppShell } from '@/components/AppShell';
 import { Birthday } from '@/components/Birthday';
 import { DailySplash } from '@/components/DailySplash';
 import { MotionProvider } from '@/components/MotionProvider';
+import { Night } from '@/components/Night';
 import { PatchList } from '@/components/Patches';
 import { CURRENT_VERSION } from '@/lib/patches';
 import { PresenceBeat } from '@/components/Presence';
@@ -22,6 +23,8 @@ import { dailyLineOf, firstLineOf, pressLineOf } from '@/lib/epic';
 import { EPIC_COOKIE, SPLASH_COOKIE } from '@/lib/epic-keys';
 import { isFestive } from '@/lib/festive';
 import { getCurrentMember } from '@/lib/session';
+import { DEFAULT_LOOK, isNight } from '@/lib/shop/catalog';
+import { pultLookOf } from '@/lib/shop/data';
 import { resolveLocale } from '@/lib/locale';
 import { moodAt } from '@/lib/sun';
 import { voiceSendOf } from '@/lib/voice/pref';
@@ -56,7 +59,7 @@ export default async function AppLayout({
 
   // Read only after the gate above has let the visitor through: the strings
   // behind the login are not built at all for someone who is being sent away.
-  const [profile, messages, tHome, jar, birthday, voiceSend] = await Promise.all([
+  const [profile, messages, tHome, jar, birthday, voiceSend, look] = await Promise.all([
     getCurrentMember(),
     clientMessages(locale, SIGNED_IN),
     getTranslations({ locale, namespace: 'home' }),
@@ -65,7 +68,10 @@ export default async function AppLayout({
     // поздравления, а не сайта.
     session ? birthdayOf(session.userId).catch(() => null) : null,
     // Голосовой ввод: отправлять ли сразу (`lib/voice/pref.ts`). Сбой базы — текстом.
-    session ? voiceSendOf(session.userId).catch(() => false) : false
+    session ? voiceSendOf(session.userId).catch(() => false) : false,
+    // Какой у человека пульт (`lib/shop`): приходит с раскладкой, чтобы нужная
+    // сцена грелась до нажатия. Сбой базы — обычный лёд.
+    session ? pultLookOf(session.userId).catch(() => undefined) : undefined
   ]);
 
   // The epic lines (`lib/epic.ts`), picked here so that one line travels to the
@@ -91,8 +97,16 @@ export default async function AppLayout({
   const shown = Number(jar.get(EPIC_COOKIE)?.value);
   const epic = pressLineOf(locale, Number.isInteger(shown) && shown > 0 ? shown : 0, session?.userId ?? profile.handle);
 
+  // Ночь на сайте (`components/Night.tsx`): первый кадр темнит скрипт, до
+  // отрисовки. Только в самом документе — при переходах React скриптов не
+  // выполняет и ругается на них.
+  const light = (look ?? DEFAULT_LOOK).light;
+  const document = ((await headers()).get('sec-fetch-dest') ?? 'document') === 'document';
+
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
+      {document && isNight(light, moodAt(now.getTime())) ? <script dangerouslySetInnerHTML={{ __html: "document.documentElement.setAttribute('data-night','')" }} /> : null}
+      <Night light={light} />
       {/* framer-motion частями: см. `MotionProvider.tsx`. Здесь, а не в корне —
           страницы входа анимаций не держат и куска с ними не ждут. */}
       <MotionProvider>
@@ -108,6 +122,7 @@ export default async function AppLayout({
             patches={<PatchList locale={locale} />}
             telegram={telegramInvite()}
             epic={epic}
+            look={look}
           >
             {children}
           </AppShell>
@@ -120,7 +135,7 @@ export default async function AppLayout({
             day={today}
             enter={tHome('splashEnter')}
             label={tHome('splashLabel')}
-            dark={moodAt(now.getTime()) !== 'day'}
+            dark={moodAt(now.getTime()) !== 'day' || light === 'night'}
           />
         ) : null}
         {born && tBirthday ? (

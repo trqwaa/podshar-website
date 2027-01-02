@@ -173,6 +173,7 @@ function ScanButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
+      data-day=""
       className="ps-press inline-flex w-full items-center justify-center gap-2 rounded-full bg-laser px-5 py-3 text-base font-semibold lowercase text-surface transition-opacity hover:opacity-90"
     >
       <BarcodeIcon className="h-5 w-5" />
@@ -501,6 +502,7 @@ export function PantryFab({ items, day, initialMeal }: Props) {
           type="button"
           onClick={() => setOpen(true)}
           aria-label={t('pantry.open')}
+          data-day=""
           className="ps-press pointer-events-auto relative grid h-16 w-16 place-items-center rounded-full bg-laser text-surface"
         >
           <span aria-hidden="true" className="absolute inset-0 animate-pantry-glow rounded-full border-2 border-laser" />

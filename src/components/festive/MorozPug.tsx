@@ -103,7 +103,7 @@ export function MorozPug({ happy, close = false, className = '' }: { happy: bool
 
   return (
     <Initial.Provider value={initial}>
-      <svg ref={svg} viewBox={close ? '36 6 118 118' : '0 0 190 240'} aria-hidden="true" className={`${close ? '' : 'overflow-visible'} ${className}`}>
+      <svg data-day="" ref={svg} viewBox={close ? '36 6 118 118' : '0 0 190 240'} aria-hidden="true" className={`${close ? '' : 'overflow-visible'} ${className}`}>
         {/* Мешок за спиной: торчат подарок и конфета-трость. */}
         <g>
           <path d="M162 182V158C162 145 178 145 178 157" fill="none" stroke={C.ink} strokeWidth={8} strokeLinecap="round" />

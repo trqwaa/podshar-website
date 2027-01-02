@@ -10,6 +10,7 @@ import { RightAIChat } from './RightAIChat';
 import { PodsharWordmark } from './PodsharMark';
 import { PeekHost } from './PersonPeek';
 import { Pult, backToPult } from './Pult';
+import type { PultLook } from '@/lib/shop/catalog';
 import type { MemberProfile } from '@/lib/types';
 
 /**
@@ -38,7 +39,8 @@ export function AppShell({
   children,
   patches,
   telegram,
-  epic
+  epic,
+  look
 }: {
   profile: MemberProfile;
   /** Номер последнего патча для строки в шторке — с сервера, см. `PatchesRow`. */
@@ -46,6 +48,8 @@ export function AppShell({
   children: React.ReactNode;
   /** Фраза заставки кнопки ПХ на этот заход — выбрана сервером, см. `lib/epic.ts`. */
   epic?: string;
+  /** Тема пульта и его свет — у каждого свои (`lib/shop`). */
+  look?: PultLook;
   /**
    * The patch list, rendered on the server upstairs and shown here in a panel.
    * It arrives as a prop rather than being fetched on demand because turning
@@ -310,14 +314,14 @@ export function AppShell({
           {/* The small print, which is the joke: the one line on a site like
               this that is expected to be solemn. Quieter than the line above
               it, the way small print always is. */}
-          <p className="ps-label text-ink-faint">{t('footerRights')}</p>
+          <p className="ps-label text-ink-faint">{t('footerRights', { year: String(new Date().getFullYear()) })}</p>
         </footer>
       </div>
 
       <RightAIChat />
 
       {/* Пульт — над всем, включая мопса: он открывается поверх сайта целиком. */}
-      <Pult epic={epic} />
+      <Pult epic={epic} look={look} />
 
       {/* Окошко «профили скоро» — одно на весь сайт, его открывает нажатие на
           любого человека (`PersonButton`). */}

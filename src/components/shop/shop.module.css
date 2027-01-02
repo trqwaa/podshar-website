@@ -1,0 +1,121 @@
+/*
+ * Магазин: большие слова поверх сцен, как в пульте. Ни карточек, ни рамок —
+ * экраны идут от края до края и сменяют друг друга светом.
+ */
+.shop { --pad: clamp(20px, 5.2vw, 88px); --ease: cubic-bezier(0.22, 1, 0.36, 1); color: rgb(var(--ink)); overflow: clip; }
+.small { font-size: 0.9375rem; font-weight: 500; line-height: 1.5; opacity: 0.68; text-wrap: pretty; }
+
+/* ── Штанга и шар ─────────────────────────────────────────────────────── */
+.hero { position: relative; display: grid; grid-template-columns: 1fr auto; padding: clamp(28px, 5vh, 56px) 0 clamp(40px, 7vh, 80px); }
+.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 2rem; padding: 0 var(--pad); }
+.title { font-size: clamp(2.6rem, 5.2vw, 4.5rem); font-weight: 500; letter-spacing: -0.045em; line-height: 1.05; }
+.number { grid-row: 2; align-self: end; padding-left: var(--pad); font-size: clamp(4.9rem, 16.5vw, 17rem); font-weight: 600; letter-spacing: -0.07em; line-height: 0.92; white-space: nowrap; animation: rise 0.8s var(--ease) backwards; }
+.number > span:last-child { margin-left: -0.35em; font-size: 0.3em; letter-spacing: -0.03em; }
+.ball { grid-row: 2; align-self: end; width: clamp(200px, 23vw, 380px); aspect-ratio: 1; margin-right: calc(var(--pad) * 0.7); cursor: pointer; animation: rise 0.9s var(--ease) 0.1s backwards; }
+/* Полный шар прыгает: присел, подскочил, сплющился о землю. Буквы на нём едут вместе с ним. */
+.ball[data-full] { position: relative; transform-origin: 50% 88%; animation: hop 2.3s linear 1.2s infinite; -webkit-tap-highlight-color: transparent; }
+.ball[data-full] span { position: absolute; inset: 0; display: grid; place-items: center; color: rgb(var(--ice)); font-size: clamp(1.5rem, 2.5vw, 2.35rem); font-weight: 700; letter-spacing: -0.045em; pointer-events: none; }
+@keyframes hop {
+  0%, 46% { transform: none; animation-timing-function: ease-in-out; }
+  55% { transform: scale(1.06, 0.93); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  68% { transform: translateY(-10%) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  80% { transform: scale(1.05, 0.94); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  87% { transform: translateY(-3%) scale(0.99, 1.01); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  94% { transform: scale(1.02, 0.98); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+/* Штанга заходит на число: цифры видно сквозь стекло, блины — перед ними. */
+.bar { position: relative; grid-column: 1 / -1; height: clamp(200px, 25vw, 430px); margin-top: clamp(-76px, -3.6vw, -18px); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.under { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 1.25rem 3rem; align-items: start; padding: clamp(12px, 2vh, 24px) var(--pad) 0; }
+.goal { font-size: clamp(1.25rem, 1.7vw, 1.6rem); font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; text-wrap: balance; }
+.people { grid-row: 2; display: flex; flex-wrap: wrap; gap: 0.1rem 1.75rem; margin: 0 -0.1rem; }
+.people button { min-height: 44px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.01em; transition: color 0.25s; }
+.people button span { font-weight: 500; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.people button[data-on] { color: rgb(var(--reactor)); }
+.rules { grid-column: 2; grid-row: 1; justify-self: start; display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; margin-top: -0.45rem; font-size: clamp(1.25rem, 1.7vw, 1.6rem); font-weight: 600; letter-spacing: -0.02em; }
+.rules::after { content: '?'; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border: 1.5px solid currentColor; border-radius: 50%; font-size: 0.875rem; font-weight: 700; letter-spacing: 0; opacity: 0.55; transition: opacity 0.25s; }
+.rules:hover::after { opacity: 1; }
+/* Листок с доски задач: приколот, чуть криво. */
+.note { position: fixed; inset: 0; width: min(25rem, calc(100vw - 2.5rem)); height: fit-content; max-height: calc(100dvh - 2.5rem); margin: auto; padding: 2.75rem 1.75rem 1.5rem; overflow: auto; border: 0; border-radius: 4px; background: rgb(var(--note-yellow)); color: rgb(var(--ink)); rotate: -1.5deg; }
+.note:popover-open { animation: pin 0.45s var(--ease); }
+.note::backdrop { background: rgb(var(--veil) / 0.35); }
+.note::before { content: ''; position: absolute; top: 1rem; left: 50%; width: 0.8rem; height: 0.8rem; margin-left: -0.4rem; border-radius: 50%; background: rgb(var(--reactor)); }
+.note ol { display: grid; gap: 0.85rem; margin: 0; padding: 0; list-style: none; counter-reset: rule; }
+.note li { counter-increment: rule; display: grid; grid-template-columns: 1.6rem 1fr; font-size: 1.1875rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance; }
+.note li::before { content: counter(rule); color: rgb(var(--reactor)); }
+.note p { margin: 1.25rem 0 0; font-size: 0.8125rem; font-weight: 500; line-height: 1.45; opacity: 0.72; text-wrap: pretty; }
+.note button { display: block; min-height: 44px; margin: 0.6rem 0 0 auto; font-size: 1.0625rem; font-weight: 700; }
+@keyframes pin { from { opacity: 0; transform: translateY(-28px) rotate(5deg); } }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+
+.stage { scroll-margin-top: 68px; }
+
+/* ── Темы ─────────────────────────────────────────────────────────────── */
+.stage { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; min-height: min(56rem, 100svh - 68px); padding: clamp(32px, 7vh, 80px) var(--pad) clamp(28px, 5vh, 56px); background: rgb(var(--deep)); color: rgb(var(--ice)); overflow: hidden; touch-action: pan-y; }
+/* Слова внизу читаются над любым предметом. */
+.stage::after { content: ''; position: absolute; z-index: -1; inset: 55% 0 0; background: linear-gradient(transparent, rgb(var(--deep) / 0.86) 78%); pointer-events: none; }
+/* Холст шире экрана: предмет встаёт правее середины и не спорит с названиями. */
+.relic { position: absolute; z-index: -1; inset: 0 auto 0 0; width: 132%; }
+.names { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(2px, 1vh, 12px); }
+.name { --size: clamp(2.1rem, 4.6vw, 4.4rem); position: relative; min-height: 44px; text-align: left; font-size: var(--size); font-weight: 600; letter-spacing: -0.045em; line-height: 1.12; opacity: 0.34; transform-origin: 0 50%; transition: opacity 0.4s, transform 0.6s var(--ease); -webkit-tap-highlight-color: transparent; }
+.name:hover { opacity: 0.7; }
+.name[aria-selected='true'] { opacity: 1; transform: translateX(1.5rem); }
+.name::before { content: ''; position: absolute; left: -1.5rem; top: 50%; width: 11px; height: 11px; margin-top: -3px; border-radius: 50%; background: rgb(var(--reactor)); scale: 0; transition: scale 0.5s var(--ease); }
+.name[aria-selected='true']::before { scale: 1; }
+.name i { display: inline-block; font-style: normal; transform-origin: 50% 80%; }
+.word { white-space: nowrap; }
+.name small { font-family: var(--font-sans), sans-serif; font-size: max(0.32em, 0.9375rem); font-weight: 500; letter-spacing: -0.01em; text-transform: none; opacity: 0.7; vertical-align: 0.5em; filter: none; }
+
+/* У каждой темы своё лицо: шрифт и то, как живут буквы. */
+.name[data-theme='core'] { font-family: var(--face), var(--font-sans), sans-serif; font-size: calc(var(--size) * 0.8); font-weight: 500; letter-spacing: -0.06em; line-height: 1.4; }
+.name[data-theme='swarm'] { font-family: var(--face), var(--font-sans), sans-serif; font-size: calc(var(--size) * 1.3); font-weight: 380; letter-spacing: 0.005em; line-height: 0.92; font-variation-settings: 'ELGR' 1, 'ELSH' 8; }
+.name[data-theme='hill'] { font-family: var(--face), Georgia, serif; font-weight: 400; letter-spacing: -0.02em; }
+.name[data-theme='core'][aria-selected='true'] i { transform: translateX(calc(var(--i) * var(--i) * 0.006em)) skewX(calc(var(--i) * -2.4deg)) scaleX(calc(1 + var(--i) * 0.03)); transition: transform 0.7s var(--ease); animation: pull 2.6s ease-in-out calc(var(--i) * 0.07s) infinite; }
+.name[data-theme='swarm'][aria-selected='true'] i { animation: gather 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.1) calc(var(--r) * 0.16s) backwards, hum 1.7s ease-in-out calc(var(--r) * -1.7s) infinite, breathe 2.6s ease-in-out calc(var(--i) * 0.22s) infinite; }
+.name[data-theme='hill'][aria-selected='true'] i { animation: short 4.3s steps(1) calc(var(--r) * -4.3s) infinite; }
+@keyframes pull { 0%, 70%, 100% { opacity: 1; } 84% { opacity: calc(1 - var(--i) * 0.08); } }
+@keyframes gather { 0% { opacity: 0; filter: blur(5px); transform: translate(calc((var(--r) - 0.5) * 2.6em), calc((var(--q) - 0.5) * 2.2em)) rotate(calc((var(--r) - 0.5) * 160deg)) scale(0.3); } }
+@keyframes hum { 0%, 100% { transform: none; } 50% { transform: translate(calc((var(--q) - 0.5) * 0.05em), calc((var(--r) - 0.5) * 0.07em)); } }
+/* Точки, из которых сложены буквы, набухают и сходят. */
+@keyframes breathe { 0%, 100% { font-weight: 300; } 50% { font-weight: 560; } }
+@keyframes short { 0%, 7%, 11%, 46%, 49%, 52%, 100% { opacity: 1; } 5%, 9% { opacity: 0.25; } 47%, 51% { opacity: 0.5; } }
+
+/* Кнопки слева под строкой: справа внизу живёт мопс. */
+.panel { display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; }
+.line { max-width: 27rem; font-size: clamp(1.0625rem, 1.5vw, 1.375rem); font-weight: 500; letter-spacing: -0.015em; line-height: 1.35; text-wrap: pretty; animation: rise 0.6s var(--ease) backwards; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.pill { min-height: 48px; padding: 0 1.5rem; border-radius: 999px; background: rgb(var(--ice)); color: rgb(var(--deep)); font-size: 1rem; font-weight: 600; transition: transform 0.18s var(--ease), opacity 0.2s, background-color 0.9s, color 0.9s; }
+.pill:hover { opacity: 0.9; }
+.pill:active { transform: scale(0.97); }
+.pill:disabled { opacity: 0.5; }
+.pill[data-quiet] { background: none; color: inherit; border: 1.5px solid rgb(var(--ice) / 0.4); }
+
+/* ── Ночь и день ──────────────────────────────────────────────────────── */
+.free { --from: var(--canvas); display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem clamp(24px, 4vw, 64px); padding: clamp(36px, 8vh, 88px) var(--pad); background: rgb(var(--canvas)); transition: background-color 0.9s, color 0.9s; }
+.free[data-night] { background: rgb(var(--deep)); color: rgb(var(--ice)); }
+.free .pill { background: rgb(var(--ink)); color: rgb(var(--surface)); }
+.free[data-night] .pill { background: rgb(var(--ice)); color: rgb(var(--deep)); }
+.lamp { width: clamp(210px, 23vw, 340px); aspect-ratio: 1.72; margin-left: clamp(-16px, -1vw, 0px); border-radius: 999px; -webkit-tap-highlight-color: transparent; }
+.about { flex: 1 1 18rem; min-width: 0; }
+.about h2 { font-size: clamp(1.6rem, 2.9vw, 2.7rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1.12; text-wrap: balance; }
+.about p { margin-top: 0.5rem; max-width: 32rem; font-size: 1rem; font-weight: 500; line-height: 1.5; opacity: 0.7; text-wrap: pretty; }
+.error { padding: 1rem var(--pad); font-size: 1rem; font-weight: 600; color: rgb(var(--loss)); }
+
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; padding-top: 24px; }
+  .ball { grid-row: 2; justify-self: center; width: min(68vw, 290px); margin: 8px 0 -6px; }
+  .number { grid-row: 3; font-size: clamp(4.4rem, 24vw, 7.5rem); }
+  .bar { height: 52vw; margin-top: -14px; }
+  .under { grid-template-columns: 1fr; grid-template-rows: none; }
+  .rules { grid-column: 1; grid-row: auto; margin-top: 0; }
+  .ball[data-full] span { font-size: 1.9rem; }
+  .people { grid-row: auto; }
+  /* Холст выше экрана: предмет опускается под названия. */
+  .relic { width: 100%; bottom: auto; height: 112%; }
+  .stage { min-height: min(46rem, 100svh - 68px); }
+  .free { flex-direction: column; align-items: flex-start; }
+  .about { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop *, .shop *::before { animation: none !important; transition-duration: 0.01ms !important; }
+}

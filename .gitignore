@@ -43,3 +43,6 @@ yarn-error.log*
 # ...but the template carries no secrets and belongs in the repository.
 !.env.example
 chrome-headless-shell/
+
+# галерея в разработке: фото без хранилища ложатся сюда
+.media/

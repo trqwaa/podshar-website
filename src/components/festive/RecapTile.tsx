@@ -50,6 +50,7 @@ export function RecapTile({ locale, words, className = '' }: { locale: string; w
     <>
       <button
         ref={button}
+        data-day=""
         type="button"
         onClick={start}
         aria-busy={state === 'wait'}

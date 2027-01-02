@@ -14,6 +14,9 @@ import { activeWorkout, planOf, weekdayOf } from '@/lib/gym/data';
 import { exerciseName } from '@/lib/gym/exercises';
 import { getWeather, type Condition } from '@/lib/weather';
 import { cinemaPulse } from '@/lib/cinema/views';
+import { galleryPulse } from '@/lib/gallery/data';
+import { GOAL_KG } from '@/lib/shop/catalog';
+import { shopPulse } from '@/lib/shop/data';
 
 /**
  * Что пульт пишет справа от каждого раздела: одна строка живого ответа.
@@ -84,7 +87,7 @@ export async function pultAnswers({
     hour12: false
   });
 
-  const [trains, weather, people, today, shared, mine, meta, plan, workout, cinema] = await Promise.all([
+  const [trains, weather, people, today, shared, mine, meta, plan, workout, cinema, gallery, shop] = await Promise.all([
     within(getTrains()),
     within(getWeather()),
     within(listPresence()),
@@ -94,7 +97,9 @@ export async function pultAnswers({
     within(brawlMeta()),
     userId ? within(planOf(userId)) : null,
     userId ? within(activeWorkout(userId)) : null,
-    userId ? within(cinemaPulse(userId, locale)) : null
+    userId ? within(cinemaPulse(userId, locale)) : null,
+    userId ? within(galleryPulse()) : null,
+    userId ? within(shopPulse(userId)) : null
   ]);
 
   const answers: PultAnswers = {};
@@ -184,6 +189,20 @@ export async function pultAnswers({
         : cinema.catalog
           ? t('cinemaCatalog', { n: cinema.catalog })
           : t('cinemaEmpty');
+  }
+
+  // Галерея — сколько всего и чьё последнее.
+  if (gallery) answers.gallery = gallery.name ? t('galleryCount', { n: gallery.n, name: gallery.name }) : t('galleryEmpty');
+
+  // Магазин — сколько подняли втроём, а загорелся шар — о нём.
+  if (shop) {
+    const tonnes = (kg: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(kg / 1000);
+    answers.shop =
+      shop.phase !== 'open'
+        ? t('shopClosed')
+        : shop.ball
+          ? t('shopBall')
+          : t('shopOpen', { t: tonnes(shop.total), goal: tonnes(GOAL_KG), n: shop.days });
   }
 
   const top = meta?.tier[0];

@@ -118,7 +118,7 @@ export function RatingPug({ rating, className = '', title }: { rating: number | 
 
   return (
     <Initial.Provider value={initial}>
-      <svg ref={svg} viewBox="0 0 120 150" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true} className={className}>
+      <svg data-day="" ref={svg} viewBox="0 0 120 150" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true} className={className}>
         {/* Смокинг до самой шкалы (NellleT, 18 декабря 2026: «бабочка есть, а
             костюма нет»): плечи, атласные лацканы, белая рубашка, бабочка у
             воротника, роза на лацкане, платок в кармане и две пуговицы.

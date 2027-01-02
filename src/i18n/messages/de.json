@@ -278,7 +278,7 @@
     "close": "schliessen",
     "footerLove": "mit liebe gemacht von drei süssen mistkerlen",
     "footerTelegram": "unsere Telegram-Gruppe",
-    "footerRights": "© 2026 podshar · alle rechte verspottet, mistkerle vorbehalten",
+    "footerRights": "© {year} podshar · alle rechte verspottet, mistkerle vorbehalten",
     "drawerTitle": "wohin"
   },
   "weather": {
@@ -600,7 +600,8 @@
     "profile": "profil",
     "patches": "patches",
     "trains": "züge",
-    "cinema": "cinema"
+    "cinema": "cinema",
+    "shop": "laden"
   },
   "assistant": {
     "name": "Podshar",
@@ -663,7 +664,8 @@
       "dota": "dota-konto. steam-link rein, medaille steht in der schublade",
       "brawl": "brawl-stars-konto. tag rein, pokale stehen in der schublade",
       "birthday": "geburtstag. einmal eintragen, und die seite gratuliert dir am tag",
-      "connections": "verbindungen: schlaf aus Apple Health und morgendliche mitteilungen vom mops"
+      "connections": "verbindungen: schlaf aus Apple Health und morgendliche mitteilungen vom mops",
+      "look": "aussehen: tag, nacht oder nach sonnenstand für die ganze seite, sobald der schalter aus dem laden da ist, und das pult-thema, eis oder das gegen die kugel"
     },
     "todos": {
       "here": "das aufgabenbrett. zwei listen — eine gemeinsame und deine eigene, schalter oben",
@@ -713,6 +715,19 @@
       "favourite": "lieblingsfilm und lieblingsserie wählst du im profil, aus dem bewerteten",
       "curtain": "der vorhang am eingang. einmal pro besuch, danach bleibt er offen",
       "afisha": "kinoprogramm: was im arena sihlcity und in den blue cinemas in zürich läuft, oben das, was unsere leute sehen wollen. vorstellung antippen und c — sie steht im gemeinsamen kalender"
+    },
+    "gallery": {
+      "here": "die galerie. gemeinsame fotos von euch dreien: raster nach monaten, ordner, alles im vollbild. sehen nur die eigenen leute",
+      "add": "„reinwerfen“: auch hundert fotos auf einmal, vom handy oder rechner. am rechner einfach die dateien auf die seite ziehen",
+      "folders": "ordner: gemeinsam, jeder kann einen anlegen oder umbenennen. ordner weg heißt nicht fotos weg",
+      "telegram": "fotos über den mops auf telegram: schick ihm privat eins, und es ist hier. in der gruppe antworte auf ein foto mit „/photo“",
+      "photo": "ein offenes foto: weiter per wischen. beschriften und löschen geht nur bei eigenen. den aufnahmeort entfernt die seite"
+    },
+    "shop": {
+      "here": "der laden. offen vom 2. bis 9. januar: zu dritt 50 tonnen heben, dann leuchtet bei jedem die kugel, und die gibt’s gegen ein pult-thema. danach zu",
+      "ball": "die kugel: ein ticket für ein thema. leuchtet bei allen dreien, sobald im gym-tagebuch vom 2. bis 9. januar 50 000 kg stehen. gewicht mal wiederholungen, eigenes gewicht 40 kg pro wiederholung, bauch 15",
+      "themes": "pult-themen gegen die kugel: kern, schwarm und silent hill. eins pro person, für immer. keine vorschau. das normale eis hat jeder",
+      "toggle": "nacht für die ganze seite und das pult: bis 9. januar hier gratis, danach haben sie alle. umschalten geht hier, im profil („aussehen“) und im pult oben rechts"
     }
   },
   "quotes": {
@@ -1065,7 +1080,32 @@
     "voiceSend": "senden, sobald ich still bin",
     "voiceSendOn": "sprechen, drei sekunden pause oder nochmal tippen — die nachricht ist raus",
     "voiceSendOff": "das gesagte landet als text im feld — korrigieren und selbst senden",
-    "voiceFailed": "nicht gespeichert, versuch’s nochmal"
+    "voiceFailed": "nicht gespeichert, versuch’s nochmal",
+    "look": {
+      "title": "licht und pult",
+      "hint": "ändert sich sofort und nur bei dir.",
+      "light": "licht",
+      "day": "tag",
+      "night": "nacht",
+      "sun": "nach sonnenstand",
+      "flip": "Tag und Nacht umschalten",
+      "locked": "der schalter liegt im laden, gratis.",
+      "take": "holen",
+      "pult": "pult",
+      "ice": "eis",
+      "more": "die anderen themen gibt’s gegen die kugel.",
+      "shop": "zum laden",
+      "failed": "nicht gespeichert. versuch’s nochmal"
+    },
+    "groups": {
+      "label": "Gruppen der Einstellungen",
+      "look": "aussehen",
+      "me": "über mich",
+      "links": "apps",
+      "games": "spiele",
+      "entry": "anmeldung",
+      "owner": "nur besitzer"
+    }
   },
   "reset": {
     "title": "passwort vergessen",
@@ -1221,7 +1261,6 @@
     "placeholder": "wohin?",
     "close": "schliessen",
     "here": "du bist hier",
-    "soon": "bald",
     "ask": "den mops fragen",
     "keys": "↑↓ wählen · enter öffnen · esc schliessen · / oder strg+k von überall",
     "answers": {
@@ -1245,12 +1284,20 @@
       "gymNoPlan": "kein plan",
       "cinemaRated": "{name}: «{title}» — {rating}",
       "cinemaCatalog": "{n, plural, one {# titel} other {# titel}} im katalog",
-      "cinemaEmpty": "leer — importier deine bewertungen"
+      "cinemaEmpty": "leer — importier deine bewertungen",
+      "galleryCount": "{n, plural, one {# foto} other {# fotos}} · zuletzt: {name}",
+      "galleryEmpty": "leer — wirf das erste rein",
+      "shopOpen": "{t} von {goal} t · {n, plural, one {noch # tag} other {noch # tage}}",
+      "shopBall": "deine kugel leuchtet. such dir was aus",
+      "shopClosed": "zu"
     },
     "dog": "der mops",
     "dogHint": "wohnt ganz unten. weiss, was da liegt",
-    "deeper": "je tiefer, desto nischiger",
-    "undertow": "montag · wecker · deadline · noch fünf minuten · später · morgen fang ich an · warteschlange · bericht · noch ein call · akku 1 % · ungelesen · abwasch · stau · hausaufgaben · wäsche · vielleicht lieber nicht"
+    "soonList": "bald: {names}",
+    "day": "tag",
+    "night": "nacht",
+    "toDay": "Ganze Seite auf Tag stellen",
+    "toNight": "Ganze Seite auf Nacht stellen"
   },
   "news": {
     "label": "neuigkeiten",
@@ -1272,7 +1319,13 @@
     "birthdayTitle": "wann hast du geburtstag?",
     "birthdayHint": "dich erwartet eine überraschung",
     "workout": "hat trainiert: „{title}“, {sets, plural, one {# satz} other {# sätze}}",
-    "workoutPlain": "hat trainiert: {sets, plural, one {# satz} other {# sätze}}"
+    "workoutPlain": "hat trainiert: {sets, plural, one {# satz} other {# sätze}}",
+    "photos": "in die galerie: {n, plural, one {# foto} other {# fotos}}",
+    "shopTitle": "der laden ist bis 9. januar offen",
+    "shopLine": "wir heben zu dritt {goal} t. schon {t}",
+    "shopBall": "deine kugel leuchtet",
+    "shopBallLine": "such dir dafür ein pult-thema aus",
+    "shopKicker": "event"
   },
   "birthday": {
     "dialog": "Alles Gute zum Geburtstag",
@@ -2433,6 +2486,73 @@
       "trailer": "trailer ↗"
     }
   },
+  "gallery": {
+    "title": "galerie",
+    "count": "{n, plural, =0 {noch leer} one {# foto} other {# fotos}}",
+    "used": "{size} von {limit} belegt",
+    "add": "reinwerfen",
+    "pick": "auswählen",
+    "cancel": "abbrechen",
+    "close": "Schließen",
+    "save": "speichern",
+    "create": "anlegen",
+    "more": "mehr",
+    "again": "nochmal",
+    "all": "alle",
+    "folders": "Ordner",
+    "newFolder": "neuer ordner",
+    "folderName": "wie heißt er",
+    "rename": "umbenennen",
+    "dropFolder": "ordner weg",
+    "dropFolderSure": "sicher? fotos bleiben",
+    "noFolder": "ohne ordner",
+    "toFolder": "in ordner",
+    "whichFolder": "in welchen ordner",
+    "picked": "{n, plural, =0 {tipp fotos an} other {# ausgewählt}}",
+    "remove": "löschen",
+    "removeSure": "wirklich löschen?",
+    "removeMine": "eigene löschen: {n}",
+    "sending": "lade {at} von {of}",
+    "sent": "{n, plural, =0 {nichts neues} one {+# foto} other {+# fotos}}",
+    "sentNone": "nichts davon ist angekommen",
+    "same": "{n, plural, one {# gab es schon} other {# gab es schon}}",
+    "failed": "{n, plural, one {# foto hat nicht geklappt:} other {# fotos haben nicht geklappt:}}",
+    "drop": "hier fallen lassen",
+    "dropInto": "in „{folder}“ fallen lassen",
+    "empty": "leer. keinerlei beweise",
+    "emptyHint": "wirf was vom handy oder rechner rein. oder schick dem mops auf telegram privat ein foto, er bringt es her",
+    "emptyFolder": "ordner da, fotos nicht",
+    "emptyFolderHint": "wirf sie direkt hier rein oder wähl unter „alle“ welche aus und leg sie in den ordner",
+    "off": "der fotospeicher ist noch nicht angeschlossen. anschauen geht, reinwerfen noch nicht",
+    "place": "{at} von {of}",
+    "prev": "Vorheriges Foto",
+    "next": "Nächstes Foto",
+    "download": "Herunterladen",
+    "caption": "Bildunterschrift",
+    "captionAdd": "beschriften",
+    "source": {
+      "telegram": "über den mops auf telegram",
+      "camera": "von der podshar cam"
+    },
+    "answer": "was der mops sagt",
+    "alt": "Foto: {name}, {when}",
+    "errors": {
+      "signedOut": "du bist abgemeldet. lad die seite neu und melde dich an",
+      "big": "zu schwer, sogar verkleinert",
+      "notImage": "kein foto, oder der browser kann es nicht öffnen",
+      "heic": "heic vom iphone, das öffnet der browser am rechner nicht. wirf es direkt vom iphone rein",
+      "full": "kein platz mehr. lösch was",
+      "off": "speicher nicht angeschlossen",
+      "failed": "nicht gespeichert. versuch es nochmal",
+      "network": "netz weg. versuch es nochmal",
+      "gone": "das gibt es nicht mehr. lad die seite neu",
+      "notMine": "fremde fotos fassen wir nicht an",
+      "caption": "die beschriftung ist zu lang",
+      "folderName": "gib ihm einen ordentlichen namen, bis 40 zeichen",
+      "folderTaken": "den ordner gibt es schon",
+      "folderMany": "schon 60 ordner. reicht"
+    }
+  },
   "telegram": {
     "hello": "na hallo. ich kenn dich noch nicht — verknüpf telegram auf podshar: profil → verbindungen → telegram-bot",
     "helloAgain": "{name}, wir kennen uns. /help — was ich kann",
@@ -2442,7 +2562,7 @@
     "notLinked": "ich kenn dich nicht. verknüpf telegram im podshar-profil",
     "hereNotGroup": "das geht in einer gruppe, nicht privat",
     "hereSet": "diesen chat gemerkt. ich zähle wörter — nur zähler, keine nachrichten. einmal pro woche sag ich, welche wörter neu sind",
-    "help": "was ich kann:\n/games — wer heute was gespielt hat\n/slang — neue wörter aus dem chat\n/here — wörter in dieser gruppe zählen\n\nich speichere keine nachrichten, nur wie oft welches wort fiel. einmal pro woche sag ich, was neu ist — der mops auf der seite weiß es dann auch",
+    "help": "was ich kann:\nfoto privat an mich — landet in der galerie auf podshar. „#sommer“ in der beschriftung legt es in den ordner\n/photo — antworte damit in der gruppe auf ein foto, ich bring es in die galerie\n/games — wer heute was gespielt hat\n/slang — neue wörter aus dem chat\n/here — wörter in dieser gruppe zählen\n\nich speichere keine nachrichten, nur wie oft welches wort fiel. einmal pro woche sag ich, was neu ist — der mops auf der seite weiß es dann auch",
     "gamesTitle": "wer heute was gespielt hat",
     "gamesNobody": "heute hat keiner gespielt. produktiv",
     "noAccounts": "niemand hat spiele verknüpft. das geht im podshar-profil",
@@ -2464,6 +2584,81 @@
     "slangBaseline": "die erste woche hab ich gelernt, wie ihr schreibt. ab nächster woche sag ich, welche wörter neu sind",
     "slangNoneWeek": "diese woche keine neuen wörter",
     "slangList": "neu im wörterbuch: {words}",
-    "slangEmpty": "noch keine neuen wörter. schreibt mehr"
+    "slangEmpty": "noch keine neuen wörter. schreibt mehr",
+    "photoSaved": "abgeliefert. liegt hier: {url}",
+    "photoSavedIn": "abgeliefert in „{folder}“: {url}",
+    "photoSame": "das gibt es schon: {url}",
+    "photoAlbum": "ich schlepp das album rüber. alles landet hier: {url}",
+    "photoAsk": "in welchen ordner? tipp einen an oder schreib einen eigenen: #name. kein ordner nötig — ignorier mich einfach",
+    "photoMoved": "{n, plural, one {# foto} other {# fotos}} → „{folder}“",
+    "photoNoBatch": "erst das foto, dann der ordner",
+    "photoHow": "antworte mit „/photo“ auf das foto, das in die galerie soll",
+    "photoBad": "kein foto, oder ich kann es nicht öffnen",
+    "photoBig": "zu schwer, telegram gibt mir höchstens 20 MB",
+    "photoOff": "die galerie ist noch nicht angeschlossen",
+    "photoFull": "die galerie ist voll",
+    "photoFailed": "unterwegs verloren. schick es nochmal",
+    "photoMoving": "das album ist unterwegs in „{folder}“"
+  },
+  "shop": {
+    "title": "laden",
+    "until": "offen bis 9. januar · {n, plural, one {noch # tag} other {noch # tage}}",
+    "over": "zu. war eine woche offen, 2. bis 9. januar",
+    "soon": "öffnet am 2. januar",
+    "kg": "kg",
+    "progress": "Wie viele Kilogramm ihr zu dritt gehoben habt",
+    "left": "das ziel: {goal} kg zu dritt. noch {left}",
+    "reached": "geschafft! bei jedem leuchtet die kugel",
+    "final": "zu dritt in einer woche gehoben",
+    "rules": {
+      "title": "regeln",
+      "goal": "zu dritt {goal} kg bis 9. januar",
+      "count": "jeder satz aus dem gym-tagebuch zählt",
+      "ball": "geschafft? für jeden eine kugel",
+      "theme": "eine kugel ist ein thema. für immer",
+      "small": "ohne eisen: eigenes gewicht 40 kg pro wiederholung, bauch 15, gravitron 30, laufen 0. bis ende 9. januar nichts ausgesucht — kugel aus.",
+      "ok": "verstanden"
+    },
+    "pick": "such aus",
+    "themes": "Pult-Themen",
+    "theme": {
+      "core": {
+        "name": "kern",
+        "line": "ein schwarzes loch, wo der knopf war. zieht alles rein, die bereiche auch."
+      },
+      "swarm": {
+        "name": "schwarm",
+        "line": "sechsundvierzigtausend staubkörner. werden zu dem, was du anschaust."
+      },
+      "hill": {
+        "name": "Silent Hill 2 (podshar)",
+        "line": "eine stadt im nebel. je tiefer, desto schlimmer. nachts lieber nicht."
+      }
+    },
+    "take": "gegen die kugel tauschen",
+    "sure": "wirklich das? ein zweites gibt’s nicht",
+    "yes": "ja, nehm ich",
+    "no": "ich überleg noch",
+    "needBall": "dafür brauchst du die kugel",
+    "closedTheme": "der laden ist zu",
+    "hasOther": "du hast schon {name}",
+    "wear": "anlegen",
+    "backToIce": "zurück zum eis",
+    "open": "pult öffnen",
+    "toggle": {
+      "name": "nacht und tag per knopf",
+      "line": "macht die ganze seite und das pult dunkel. jetzt gratis, nach dem 9. januar haben ihn alle.",
+      "have": "deiner. er ist auch im profil und im pult, oben rechts.",
+      "take": "mitnehmen",
+      "try": "Ausprobieren: Tag oder Nacht",
+      "flip": "Tag und Nacht für die ganze Seite umschalten"
+    },
+    "errors": {
+      "signedOut": "deine sitzung ist zu ende. melde dich neu an",
+      "closed": "der laden ist schon zu",
+      "short": "es fehlen noch tonnen",
+      "taken": "dein thema hast du schon",
+      "bad": "etwas ist kaputtgegangen. versuch’s nochmal"
+    }
   }
 }

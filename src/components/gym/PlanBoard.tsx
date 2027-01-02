@@ -158,7 +158,7 @@ export function PlanBoard({ days, names, today, editable }: { days: PlanDayView[
   const auto = (items: PlanItemView[]) => musclesOf(items.map((i) => i.exercise)).map((m) => t(`muscles.${m}`)).join(' · ');
 
   return (
-    <div className="relative rounded-[12px] border-[10px] p-4 pb-12 sm:p-6 sm:pb-14" style={{ borderColor: 'color-mix(in oklab, rgb(var(--amber)) 55%, rgb(var(--ink)))', background: 'rgb(var(--chalkboard))' }}>
+    <div data-day="" className="relative rounded-[12px] border-[10px] p-4 pb-12 sm:p-6 sm:pb-14" style={{ borderColor: 'color-mix(in oklab, rgb(var(--amber)) 55%, rgb(var(--ink)))', background: 'rgb(var(--chalkboard))' }}>
       <ChalkDust />
       {/* Справа — место под каракули мелом: на телефоне текст шёл прямо по ним.
           Подсказка — пока ни один день не назван: дальше её смысл уже на самой

@@ -133,6 +133,7 @@ export const PROFILE: Place = {
     'profil', 'einstellung', 'konto', 'passwort'
   ],
   elements: [
+    { id: 'look', terms: ['оформлен', 'тёмная тема', 'темная тема', 'темна тема', 'темы сайта', 'aussehen', 'dunkel'] },
     { id: 'identity', terms: ['имя', "ім'я", 'хендл', 'name', 'handle', 'nick'] },
     { id: 'avatar', terms: ['аватар', 'картинк', 'фотк', 'avatar', 'picture', 'bild'] },
     { id: 'security', terms: ['пароль', 'пароля', 'безопасн', 'безпек', 'password', 'passwort', 'security'] },
@@ -353,6 +354,20 @@ export const NAV_GROUPS: NavGroup[] = [
         ]
       },
       {
+        id: 'shop',
+        href: '/shop',
+        status: 'live',
+        labelKey: 'shop',
+        // Магазин на неделю (1.91): темы пульта за шар. Голых «шар» и «laden»
+        // нет: первое сидит в «подшаре», второе — в «einladen» и «hochladen».
+        terms: ['магазин', 'магаз', 'крамниц', 'shop', 'im laden', 'der laden', 'zum laden', 'ивент', 'івент', '50 тонн', '50 tonn', '50 т'],
+        elements: [
+          { id: 'ball', terms: ['шарик', 'билет', 'квиток', 'тикет', 'ticket', 'кугел', 'kugel', 'тонн', 'tonn'] },
+          { id: 'themes', terms: ['тему пульта', 'темы пульта', 'тему для пульта', 'теми пульта', 'ядро', 'сайлент', 'silent hill', 'рій', 'swarm', 'schwarm', 'theme', 'thema'] },
+          { id: 'toggle', terms: ['ночной режим', 'дневной режим', 'нічний режим', 'денний режим', 'night mode', 'dark mode', 'nachtmodus'] }
+        ]
+      },
+      {
         id: 'memes',
         href: '/memes',
         status: 'planned',
@@ -364,9 +379,19 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         id: 'gallery',
         href: '/gallery',
-        status: 'planned',
+        status: 'live',
         labelKey: 'gallery',
-        terms: ['gallery', 'photo', 'галере', 'фото', 'galerie', 'знімк', 'снимк']
+        // Общие фото троих (1.90): папки, сетка по месяцам, приём из телеги.
+        //
+        // Голого «foto» нет: «фото еды» и «foto vom essen» — это зал, и туда
+        // ведут его собственные слова. «папк» — не «папка»: «в папку», «папки».
+        terms: ['gallery', 'photo', 'галере', 'фото', 'galerie', 'знімк', 'снимк', 'фотк', 'альбом', 'album'],
+        elements: [
+          { id: 'add', terms: ['закин', 'загруз', 'завантаж', 'upload', 'reinwerf', 'hochlad'] },
+          { id: 'folders', terms: ['папк', 'folder', 'ordner'] },
+          { id: 'telegram', terms: ['телег', 'telegram', 'бот'] },
+          { id: 'photo', terms: ['подпис', 'підпис', 'caption', 'свайп', 'swipe', 'скачат', 'завантаж', 'download', 'удал', 'видал', 'delete', 'lösch'] }
+        ]
       },
       {
         id: 'radar',

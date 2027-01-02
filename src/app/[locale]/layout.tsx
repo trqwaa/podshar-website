@@ -86,7 +86,8 @@ export default async function LocaleLayout({
   // components read — see `i18n/client-messages.ts`. A provider here would hand
   // the whole catalogue to the login page, which is what it used to do.
   return (
-    <html lang={locale} className={sans.variable}>
+    // Ночь ставит `data-night` скриптом до гидратации: о нём React знать нечего.
+    <html lang={locale} className={sans.variable} suppressHydrationWarning>
       <body className="bg-canvas font-sans text-ink antialiased">{children}</body>
     </html>
   );
